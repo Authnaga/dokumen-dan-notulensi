@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#14532d">
+<link rel="icon" href="data:,">
+<title>Dokumen dan Notulensi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+:root{--bg:#faf6ec;--paper:#fffdf7;--ink:#1c2a1e;--muted:#68766a;--green:#14532d;--green2:#1b6b3a;--mint:#e3efe2;--mint2:#cfe5cf;--amber:#d97706;--amberbg:#fdf0d5;--red:#b42318;--redbg:#fdecea;--line:#e5ddc9;--shadow:0 10px 30px rgba(20,60,35,.10);--r:18px}
+body{margin:0;font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input,select,textarea{font:inherit}button{cursor:pointer;min-height:38px}
+a{color:var(--green2)}
+.topbar{position:sticky;top:0;z-index:40;background:linear-gradient(120deg,#0f4023,#1b6b3a 60%,#2e7d46);color:#fff;padding:14px 18px calc(14px);box-shadow:0 6px 20px rgba(15,64,35,.25)}
+.topbar-in{max-width:1180px;margin:auto;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center;min-width:0}
+.logo{width:44px;height:44px;border-radius:13px;background:#f5c542;display:grid;place-items:center;flex:none}
+.logo svg{width:26px;height:26px}
+.brand h1{font-family:Fraunces,serif;font-size:21px;margin:0;line-height:1.1}
+.brand p{margin:2px 0 0;font-size:12px;opacity:.85}
+.ver{margin-left:auto;display:flex;gap:8px;align-items:center}
+.badge{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);padding:6px 11px;border-radius:999px;font-size:12px;font-weight:700}
+.gsearch{flex:1 1 260px;max-width:420px;position:relative}
+.gsearch input{width:100%;border:0;border-radius:999px;padding:11px 16px 11px 40px;min-height:42px;background:rgba(255,255,255,.96)}
+.gsearch span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#68766a}
+.layout{max-width:1180px;margin:auto;display:grid;grid-template-columns:210px 1fr;gap:20px;padding:20px 18px 90px}
+nav.side{display:flex;flex-direction:column;gap:6px;position:sticky;top:92px;align-self:start}
+nav.side button{display:flex;gap:10px;align-items:center;text-align:left;border:0;background:transparent;padding:12px 14px;border-radius:13px;font-weight:700;color:#3c4a3e;min-height:46px}
+nav.side button svg{width:20px;height:20px;flex:none}
+nav.side button.on{background:var(--green);color:#fff;box-shadow:var(--shadow)}
+nav.side button .cnt{margin-left:auto;background:var(--amberbg);color:var(--amber);border-radius:999px;padding:1px 8px;font-size:12px}
+nav.side button.on .cnt{background:rgba(255,255,255,.2);color:#fff}
+main{min-width:0}
+.hero{background:linear-gradient(135deg,#14532d,#22703f);color:#fff;border-radius:24px;padding:24px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-50px;top:-70px;width:230px;height:230px;border-radius:50%;background:rgba(245,197,66,.22)}
+.hero h2{font-family:Fraunces,serif;margin:0 0 6px;font-size:clamp(24px,4vw,34px);position:relative;z-index:1}
+.hero p{margin:0;opacity:.9;max-width:560px;position:relative;z-index:1;line-height:1.55}
+.hero .row{margin-top:16px;position:relative;z-index:1}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:0;border-radius:12px;padding:11px 17px;font-weight:800;background:var(--green);color:#fff;min-height:44px;display:inline-flex;gap:8px;align-items:center;justify-content:center}
+.btn:hover{background:var(--green2)} .btn.gold{background:#f5c542;color:#3a2a00}.btn.ghost{background:#fff;color:var(--green);border:1.5px solid var(--mint2)}
+.btn.soft{background:var(--mint);color:var(--green)} .btn.danger{background:var(--redbg);color:var(--red)} .btn.sm{padding:8px 12px;min-height:38px;font-size:13px;border-radius:10px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:0 4px 14px rgba(20,60,35,.05)}
+.stat b{font-size:30px;display:block;line-height:1}.stat span{color:var(--muted);font-size:13px;font-weight:600}
+.stat.warn b{color:var(--red)} .stat.amber b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:0 4px 14px rgba(20,60,35,.05);margin-bottom:16px}
+.card h3{margin:0 0 4px;font-size:17px}.sub{color:var(--muted);font-size:13px;margin:0 0 12px;line-height:1.5}
+.head{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:14px}
+.head h2{font-family:Fraunces,serif;margin:0;font-size:27px}.head p{margin:4px 0 0;color:var(--muted)}
+.head .sp{margin-left:auto}
+.item{border:1px solid var(--line);background:#fff;border-radius:15px;padding:15px;margin-bottom:11px}
+.item h4{margin:0 0 4px;font-size:16px}.meta{color:var(--muted);font-size:13px;line-height:1.55}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:var(--mint);color:var(--green);margin:2px 4px 2px 0}
+.chip.amber{background:var(--amberbg);color:var(--amber)} .chip.red{background:var(--redbg);color:var(--red)} .chip.grey{background:#eef0ea;color:#5b675c}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+.toolbar input[type=search],.toolbar select{border:1.5px solid var(--line);background:#fff;border-radius:11px;padding:10px 13px;min-height:44px}
+.toolbar input[type=search]{flex:1 1 200px}
+.empty{text-align:center;padding:38px 18px;color:var(--muted);border:1.5px dashed var(--mint2);border-radius:var(--r);background:#fff}
+.empty b{color:var(--ink);display:block;font-size:17px;margin-bottom:5px}
+.thumb{width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-top:10px;border:1px solid var(--line)}
+.progress{height:10px;background:#e9e4d2;border-radius:99px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--green2),#4caf6d)}
+label.f{display:block;font-weight:700;font-size:13px;margin:13px 0 6px}
+input.t,select.t,textarea.t{width:100%;border:1.5px solid var(--line);border-radius:11px;padding:11px 13px;background:#fff;min-height:44px}
+textarea.t{min-height:82px;resize:vertical;line-height:1.5}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal{position:fixed;inset:0;background:rgba(18,35,22,.55);z-index:80;display:none;align-items:flex-end;justify-content:center;padding:0}
+.modal.open{display:flex}
+.sheet{background:var(--bg);width:min(720px,100%);max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:22px 22px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+@media(min-width:700px){.modal{align-items:center;padding:20px}.sheet{border-radius:24px}}
+.sheet h3{font-family:Fraunces,serif;font-size:23px;margin:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(86px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:#12351f;color:#fff;padding:13px 19px;border-radius:13px;font-weight:700;z-index:120;opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
+.toast.show{opacity:1;transform:translateX(-50%)}
+nav.bottom{display:none}
+.topic{border:1px solid var(--line);background:#fff;border-radius:14px;padding:14px;margin:10px 0}
+.topic h5{margin:0 0 5px;font-size:15px}.topic p{margin:4px 0;line-height:1.6;font-size:14px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;font-size:14px;margin:10px 0}.kv dt{color:var(--muted);font-weight:700}.kv dd{margin:0}
+.check{display:flex;gap:12px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:13px;padding:12px 14px;margin-bottom:9px;flex-wrap:wrap}
+.check .grow{flex:1;min-width:180px}.check b{display:block}.check span{color:var(--muted);font-size:13px}
+.seg{display:flex;background:#eee8d6;border-radius:11px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;border-radius:9px;padding:8px 11px;font-weight:800;font-size:12px;min-height:36px;color:#5b675c}
+.seg button.on{background:#fff;color:var(--green);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.note{background:var(--amberbg);border:1px solid #f0d9a8;border-radius:13px;padding:13px 15px;font-size:14px;line-height:1.6}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+@media(max-width:820px){
+ .layout{grid-template-columns:1fr;padding:14px 14px 110px}
+ nav.side{display:none}.stats{grid-template-columns:1fr 1fr}.grid2,.f2{grid-template-columns:1fr}
+ nav.bottom{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-top:1px solid var(--line);padding:6px 4px calc(6px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));box-shadow:0 -6px 20px rgba(20,60,35,.10)}
+ nav.bottom button{flex:1;border:0;background:transparent;font-size:10.5px;font-weight:800;color:#68766a;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:11px;min-height:52px}
+ nav.bottom button svg{width:21px;height:21px}nav.bottom button.on{color:var(--green);background:var(--mint)}
+ .brand h1{font-size:18px}.ver{margin-left:0}
+ table thead{display:none}table,tr,td{display:block}tr{border:1px solid var(--line);border-radius:13px;margin-bottom:10px;padding:8px;background:#fff}td{border:0;padding:5px 8px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#14432c"><meta name="mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon-192.png"></head>
+<body>
+<header class="topbar"><div class="topbar-in">
+ <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
+ <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
+ <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC…" aria-label="Pencarian global"></div>
+ <div class="ver"><span class="badge">v1.0.0</span><span class="badge" id="netBadge">● Online</span></div>
+</div></header>
+
+<div class="layout">
+ <nav class="side" id="sideNav" aria-label="Menu utama"></nav>
+ <main id="app" tabindex="-1"></main>
+</div>
+<nav class="bottom" id="bottomNav" aria-label="Menu bawah"></nav>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+var VERSION="1.0.0", KEY="dokumen-notulensi-v1";
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
+function uid(p){return p+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function today(){var d=new Date();return d.toISOString().slice(0,10)}
+function fmtDate(s){if(!s)return"—";var m=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];var p=s.split("-");return (+p[2])+" "+m[+p[1]-1]+" "+p[0]}
+function periodOf(s){if(!s)return"Tanpa periode";var m=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];var p=s.split("-");return m[+p[1]-1]+" "+p[0]}
+function daysTo(s){if(!s)return 999;return Math.round((new Date(s+"T00:00:00")-new Date(today()+"T00:00:00"))/864e5)}
+function toast(msg){var t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show")},2800)}
+
+function seed(){
+ return {
+  docs:[
+   {id:"DOC-001",title:"CONTOH — Surat Tugas Kunjungan Kebun",cat:"Surat",date:"2026-12-15",desc:"Surat tugas tim agronomis untuk kunjungan wilayah contoh.",fileName:"surat-tugas-contoh.pdf",fileData:"",archived:false},
+   {id:"DOC-002",title:"CONTOH — Hasil Analisa Daun Blok B01",cat:"Hasil Lab",date:"2026-12-10",desc:"Lampiran hasil analisa daun contoh, tindak lanjut rekomendasi pemupukan.",fileName:"hasil-lab-contoh.jpg",fileData:"",archived:false},
+   {id:"DOC-003",title:"CONTOH — Berita Acara Serah Terima Pupuk",cat:"Berita Acara",date:"2026-11-24",desc:"Berita acara contoh yang sudah diarsipkan per periode.",fileName:"ba-serah-terima.pdf",fileData:"",archived:true}
+  ],
+  minutes:[
+   {id:"NOT-001",title:"CONTOH — Rapat Evaluasi Pemupukan Semester",date:"2026-12-16",place:"Kantor Kebun Contoh",participants:"Agronomis, Manager Kebun, Asisten Afdeling, Mandor Pupuk",agenda:"Evaluasi realisasi pemupukan, kendala pengangkutan, jadwal semester berikutnya",archived:false,
+    topics:[
+     {title:"Realisasi pemupukan",discuss:"Realisasi mencapai 92% dari rencana. Blok dengan akses jalan rusak tertunda dua minggu.",decision:"Sisa aplikasi blok tertunda diselesaikan sebelum akhir bulan, prioritas blok produksi tinggi."},
+     {title:"Ketersediaan pupuk",discuss:"Stok gudang cukup untuk satu rotasi, pengiriman berikutnya belum terjadwal pasti.",decision:"Konfirmasi jadwal pengiriman ke pemasok minggu ini dan laporkan ke manager."}
+    ]},
+   {id:"NOT-002",title:"CONTOH — Koordinasi Observasi & Sensus Pokok",date:"2026-12-08",place:"Ruang Rapat Estate Contoh",participants:"Agronomis, Kepala Afdeling, Tim Observasi",agenda:"Jadwal observasi blok prioritas dan pembagian titik sampel",archived:false,
+    topics:[{title:"Pembagian titik sampel",discuss:"Titik sampel mengikuti blok prioritas produksi rendah.",decision:"Observasi dimulai dari blok produksi terendah, hasil dibahas dua minggu lagi."}]}
+  ],
+  actions:[
+   {id:"TL-001",title:"Selesaikan sisa aplikasi pupuk blok tertunda",minuteId:"NOT-001",pic:"Asisten Afdeling",target:"2026-12-18",status:"Diproses",priority:"Tinggi",note:"Prioritas blok produksi tinggi.",photo:"",photoName:""},
+   {id:"TL-002",title:"Konfirmasi jadwal pengiriman pupuk ke pemasok",minuteId:"NOT-001",pic:"Manager Kebun",target:"2026-12-23",status:"Belum",priority:"Sedang",note:"Laporkan hasil konfirmasi ke grup koordinasi.",photo:"",photoName:""},
+   {id:"TL-003",title:"Mulai observasi blok produksi terendah",minuteId:"NOT-002",pic:"Tim Observasi",target:"2026-12-12",status:"Selesai",priority:"Sedang",note:"Selesai, foto bukti terlampir di laporan observasi.",photo:"",photoName:""}
+  ],
+  checklist:{}, meta:{lastBackup:"",lastCheck:"",seeded:true}
+ };
+}
+var state;
+try{var raw=localStorage.getItem(KEY);state=raw?JSON.parse(raw):seed();if(!state.docs)state=seed();}catch(e){state=seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast("Penyimpanan penuh — hapus lampiran besar atau backup lalu reset.")}}
+save();
+
+var view="dashboard", query="", filterStatus="Semua", filterPeriod="Semua", detailMinute=null;
+var NAV=[
+ ["dashboard","Dashboard","M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10"],
+ ["dokumen","Dokumen","M6 2h9l5 5v15H6zM14 2v6h6"],
+ ["notulensi","Notulensi","M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"],
+ ["tindak","Tindak Lanjut","M9 6h11M9 12h11M9 18h11M4 5l1 1 2-2M4 11l1 1 2-2M4 17l1 1 2-2"],
+ ["arsip","Arsip","M3 8h18M5 8v12h14V8M3 4h18v4H3zM10 13h4"],
+ ["ekspor","Ekspor","M12 3v12M7 10l5 5 5-5M4 21h16"],
+ ["lainnya","Lainnya","M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3"]
+];
+function icon(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg>'}
+function overdue(){return state.actions.filter(function(a){return a.status!=="Selesai"&&daysTo(a.target)<0})}
+function openActions(){return state.actions.filter(function(a){return a.status!=="Selesai"})}
+function renderNav(){
+ var counts={dokumen:state.docs.filter(function(d){return!d.archived}).length,notulensi:state.minutes.filter(function(m){return!m.archived}).length,tindak:openActions().length,arsip:state.docs.filter(function(d){return d.archived}).length+state.minutes.filter(function(m){return m.archived}).length};
+ var html=NAV.map(function(n){return '<button class="'+(view===n[0]?"on":"")+'" data-nav="'+n[0]+'">'+icon(n[2])+"<span>"+n[1]+"</span>"+(counts[n[0]]!=null?'<span class="cnt">'+counts[n[0]]+"</span>":"")+"</button>"}).join("");
+ $("#sideNav").innerHTML=html;
+ $("#bottomNav").innerHTML=NAV.map(function(n){return '<button class="'+(view===n[0]?"on":"")+'" data-nav="'+n[0]+'">'+icon(n[2])+"<span>"+n[1].replace("Tindak Lanjut","Tindak")+"</span></button>"}).join("");
+ document.querySelectorAll("[data-nav]").forEach(function(b){b.onclick=function(){view=b.dataset.nav;detailMinute=null;render();window.scrollTo(0,0)}});
+}
+function matchQ(text){return !query||text.toLowerCase().indexOf(query.toLowerCase())>-1}
+function statusChip(a){
+ if(a.status==="Selesai")return '<span class="chip">Selesai</span>';
+ var d=daysTo(a.target);
+ if(d<0)return '<span class="chip red">Lewat target '+Math.abs(d)+' hari</span>';
+ if(d===0)return '<span class="chip amber">Target hari ini</span>';
+ if(d<=3)return '<span class="chip amber">'+d+' hari lagi</span>';
+ return '<span class="chip grey">'+a.status+'</span>';
+}
+function minuteTitle(id){var m=state.minutes.find(function(x){return x.id===id});return m?m.title:"Tanpa notulensi"}
+
+function vDashboard(){
+ var od=overdue(),open=openActions(),done=state.actions.filter(function(a){return a.status==="Selesai"}).length;
+ var pct=state.actions.length?Math.round(done/state.actions.length*100):0;
+ var upcoming=open.slice().sort(function(a,b){return a.target<b.target?-1:1}).slice(0,5);
+ var recent=state.minutes.filter(function(m){return!m.archived}).slice().sort(function(a,b){return a.date<b.date?1:-1}).slice(0,4);
+ return '<section class="hero"><h2>Rapat selesai, keputusan tidak hilang.</h2><p>Catat notulensi per topik, tetapkan PIC dan target tindak lanjut, lalu pantau yang lewat target dari satu tempat.</p>'
+ +'<div class="row"><button class="btn gold" onclick="openMinuteForm()">+ Buat Notulensi</button><button class="btn ghost" onclick="openActionForm()">+ Tindak Lanjut</button><button class="btn ghost" onclick="openDocForm()">+ Dokumen</button></div></section>'
+ +'<div class="stats">'
+ +'<div class="stat"><b>'+state.minutes.filter(function(m){return!m.archived}).length+'</b><span>Notulensi aktif</span></div>'
+ +'<div class="stat"><b>'+state.docs.filter(function(d){return!d.archived}).length+'</b><span>Dokumen aktif</span></div>'
+ +'<div class="stat amber"><b>'+open.length+'</b><span>Tindak lanjut terbuka</span></div>'
+ +'<div class="stat warn"><b>'+od.length+'</b><span>Lewat target</span></div></div>'
+ +(od.length?'<div class="card" style="border-color:#f3c2bd"><h3>⚠ Pengingat lewat target</h3><p class="sub">Segera tindak lanjuti atau perbarui targetnya.</p>'+od.map(actionItem).join("")+"</div>":"")
+ +'<div class="grid2"><div class="card"><h3>Tindak lanjut terdekat</h3><p class="sub">Diurutkan dari target paling dekat.</p>'
+ +(upcoming.length?upcoming.map(actionItem).join(""):'<div class="empty"><b>Tidak ada yang terbuka</b>Semua tindak lanjut sudah selesai.</div>')
+ +'<div style="margin-top:12px"><div class="row" style="justify-content:space-between"><b>Ketuntasan tindak lanjut</b><span>'+done+'/'+state.actions.length+' ('+pct+'%)</span></div><div class="progress" style="margin-top:7px"><i style="width:'+pct+'%"></i></div></div></div>'
+ +'<div class="card"><h3>Notulensi terbaru</h3><p class="sub">Klik untuk melihat pembahasan dan keputusan.</p>'
+ +(recent.length?recent.map(function(m){return '<div class="item"><h4>'+esc(m.title)+'</h4><div class="meta">'+fmtDate(m.date)+" • "+esc(m.place)+"<br>"+esc(m.participants)+'</div><div style="margin-top:9px"><button class="btn soft sm" onclick="showMinute(\''+m.id+'\')">Buka Notulensi</button></div></div>'}).join(""):'<div class="empty"><b>Belum ada notulensi</b>Buat notulensi pertama dari tombol di atas.</div>')
+ +"</div></div>";
+}
+function actionItem(a){
+ return '<div class="item"><div class="row" style="justify-content:space-between;align-items:flex-start"><h4 style="flex:1;min-width:180px">'+esc(a.title)+"</h4>"+statusChip(a)+"</div>"
+ +'<div class="meta">PIC: <b>'+esc(a.pic)+"</b> • Target "+fmtDate(a.target)+" • Prioritas "+esc(a.priority)+"<br>Dari: "+esc(minuteTitle(a.minuteId))+(a.note?"<br>"+esc(a.note):"")+"</div>"
+ +(safeImg(a.photo)?'<img class="thumb" src="'+safeImg(a.photo)+'" alt="Foto bukti tindak lanjut">':"")
+ +'<div class="row" style="margin-top:10px">'
+ +(a.status!=="Selesai"?'<button class="btn sm" onclick="setActionStatus(\''+a.id+'\',\'Selesai\')">✓ Tandai Selesai</button>':"")
+ +(a.status==="Belum"?'<button class="btn soft sm" onclick="setActionStatus(\''+a.id+'\',\'Diproses\')">Mulai Diproses</button>':"")
+ +'<button class="btn ghost sm" onclick="openActionForm(\''+a.id+'\')">Edit</button>'
+ +'<button class="btn danger sm" onclick="delAction(\''+a.id+'\')">Hapus</button></div></div>';
+}
+function toolbar(ph,extra){return '<div class="toolbar"><input type="search" placeholder="'+ph+'" value="'+esc(query)+'" oninput="query=this.value;renderListOnly()" aria-label="Cari">'+(extra||"")+"</div>"}
+function head(title,sub,btn){return '<div class="head"><div><h2>'+title+"</h2><p>"+sub+'</p></div><div class="sp">'+(btn||"")+"</div></div>"}
+
+function vDokumen(){
+ var list=state.docs.filter(function(d){return!d.archived&&matchQ(d.title+" "+d.cat+" "+d.desc+" "+(d.fileName||""))});
+ return head("Dokumen","Lampiran foto/file, surat, berita acara, dan hasil lab.",'<button class="btn" onclick="openDocForm()">+ Tambah Dokumen</button>')
+ +toolbar("Cari dokumen, kategori, nama file…")
+ +'<div id="listArea">'+docList(list)+"</div>";
+}
+function docList(list){
+ if(!list.length)return '<div class="empty"><b>Tidak ada dokumen</b>Tambah dokumen atau ubah kata pencarian.</div>';
+ return list.slice().sort(function(a,b){return a.date<b.date?1:-1}).map(function(d){
+  return '<div class="item"><div class="row" style="justify-content:space-between;align-items:flex-start"><h4 style="flex:1;min-width:180px">'+esc(d.title)+'</h4><span class="chip">'+esc(d.cat)+"</span></div>"
+  +'<div class="meta">'+fmtDate(d.date)+" • Periode "+periodOf(d.date)+(d.fileName?"<br>Lampiran: <b>"+esc(d.fileName)+"</b>":"")+(d.desc?"<br>"+esc(d.desc):"")+"</div>"
+  +(safeImg(d.fileData)?'<img class="thumb" src="'+safeImg(d.fileData)+'" alt="Lampiran '+esc(d.title)+'">':"")
+  +'<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="openDocForm(\''+d.id+'\')">Edit</button>'
+  +'<button class="btn soft sm" onclick="toggleArchive(\'docs\',\''+d.id+'\')">Arsipkan</button>'
+  +'<button class="btn danger sm" onclick="delDoc(\''+d.id+'\')">Hapus</button></div></div>';
+ }).join("");
+}
+function vNotulensi(){
+ if(detailMinute){var m=state.minutes.find(function(x){return x.id===detailMinute});if(m)return minuteDetail(m)}
+ var list=state.minutes.filter(function(m){return!m.archived&&matchQ(m.title+" "+m.place+" "+m.participants+" "+m.agenda)});
+ return head("Notulensi","Pembahasan dan keputusan tercatat per topik.",'<button class="btn" onclick="openMinuteForm()">+ Buat Notulensi</button>')
+ +toolbar("Cari judul, tempat, peserta…")+'<div id="listArea">'+minuteList(list)+"</div>";
+}
+function minuteList(list){
+ if(!list.length)return '<div class="empty"><b>Tidak ada notulensi</b>Buat notulensi pertama atau ubah pencarian.</div>';
+ return list.slice().sort(function(a,b){return a.date<b.date?1:-1}).map(function(m){
+  var acts=state.actions.filter(function(a){return a.minuteId===m.id});
+  return '<div class="item"><h4>'+esc(m.title)+'</h4><div class="meta">'+fmtDate(m.date)+" • "+esc(m.place)+"<br>Peserta: "+esc(m.participants)+"<br>"+m.topics.length+" topik • "+acts.length+" tindak lanjut ("+acts.filter(function(a){return a.status!=="Selesai"}).length+' terbuka)</div>'
+  +'<div class="row" style="margin-top:10px"><button class="btn sm" onclick="showMinute(\''+m.id+'\')">Buka</button><button class="btn ghost sm" onclick="openMinuteForm(\''+m.id+'\')">Edit</button>'
+  +'<button class="btn soft sm" onclick="exportMinuteWord(\''+m.id+'\')">Word</button><button class="btn soft sm" onclick="exportMinutePDF(\''+m.id+'\')">PDF</button>'
+  +'<button class="btn ghost sm" onclick="toggleArchive(\'minutes\',\''+m.id+'\')">Arsipkan</button>'
+  +'<button class="btn danger sm" onclick="delMinute(\''+m.id+'\')">Hapus</button></div></div>';
+ }).join("");
+}
+function minuteDetail(m){
+ var acts=state.actions.filter(function(a){return a.minuteId===m.id});
+ return '<button class="btn ghost sm" onclick="detailMinute=null;render()">← Kembali ke Notulensi</button>'
+ +'<div class="card" style="margin-top:14px"><h3 style="font-family:Fraunces,serif;font-size:24px">'+esc(m.title)+"</h3>"
+ +'<dl class="kv"><dt>Tanggal</dt><dd>'+fmtDate(m.date)+'</dd><dt>Tempat</dt><dd>'+esc(m.place)+'</dd><dt>Peserta</dt><dd>'+esc(m.participants)+'</dd><dt>Agenda</dt><dd>'+esc(m.agenda)+"</dd></dl>"
+ +m.topics.map(function(t,i){return '<div class="topic"><h5>'+(i+1)+". "+esc(t.title)+'</h5><p><b>Pembahasan:</b> '+esc(t.discuss)+'</p><p><b>Keputusan:</b> '+esc(t.decision)+"</p></div>"}).join("")
+ +'<div class="row" style="margin-top:14px"><button class="btn" onclick="openActionForm(null,\''+m.id+'\')">+ Tindak Lanjut dari Notulensi Ini</button>'
+ +'<button class="btn soft" onclick="exportMinuteWord(\''+m.id+'\')">Ekspor Word</button><button class="btn soft" onclick="exportMinutePDF(\''+m.id+'\')">Ekspor PDF</button>'
+ +'<button class="btn ghost" onclick="openMinuteForm(\''+m.id+'\')">Edit Notulensi</button></div></div>'
+ +'<div class="card"><h3>Tindak lanjut terkait ('+acts.length+')</h3><p class="sub">PIC, target, status, dan foto bukti penyelesaian.</p>'
+ +(acts.length?acts.map(actionItem).join(""):'<div class="empty"><b>Belum ada tindak lanjut</b>Tambahkan dari tombol di atas.</div>')+"</div>";
+}
+function vTindak(){
+ var opts=["Semua","Belum","Diproses","Selesai","Lewat Target"].map(function(s){return '<option '+(filterStatus===s?"selected":"")+">"+s+"</option>"}).join("");
+ return head("Tindak Lanjut","PIC, target tanggal, status, pengingat lewat target, dan foto bukti.",'<button class="btn" onclick="openActionForm()">+ Tambah Tindak Lanjut</button>')
+ +toolbar("Cari tindak lanjut atau PIC…",'<select onchange="filterStatus=this.value;renderListOnly()" aria-label="Filter status">'+opts+"</select>")
+ +'<div id="listArea">'+actionList()+'</div>';
+}
+function actionList(){
+ var list=state.actions.filter(function(a){
+  if(filterStatus==="Lewat Target"&&!(a.status!=="Selesai"&&daysTo(a.target)<0))return false;
+  if(["Belum","Diproses","Selesai"].indexOf(filterStatus)>-1&&a.status!==filterStatus)return false;
+  return matchQ(a.title+" "+a.pic+" "+minuteTitle(a.minuteId));
+ }).sort(function(a,b){return a.target<b.target?-1:1});
+ if(!list.length)return '<div class="empty"><b>Tidak ada tindak lanjut</b>Ubah filter atau tambah tindak lanjut baru.</div>';
+ return list.map(actionItem).join("");
+}
+function periods(){
+ var set={};state.docs.concat(state.minutes).forEach(function(x){set[periodOf(x.date)]=1});return Object.keys(set);
+}
+function vArsip(){
+ var docs=state.docs.filter(function(d){return d.archived}),mins=state.minutes.filter(function(m){return m.archived});
+ var groups={};
+ docs.forEach(function(d){(groups[periodOf(d.date)]=groups[periodOf(d.date)]||[]).push({type:"Dokumen",item:d})});
+ mins.forEach(function(m){(groups[periodOf(m.date)]=groups[periodOf(m.date)]||[]).push({type:"Notulensi",item:m})});
+ var keys=Object.keys(groups).filter(function(k){return filterPeriod==="Semua"||k===filterPeriod});
+ var opts='<option>Semua</option>'+periods().map(function(p){return '<option '+(filterPeriod===p?"selected":"")+">"+p+"</option>"}).join("");
+ return head("Arsip per Periode","Dokumen dan notulensi selesai, dikelompokkan per bulan periode.")
+ +'<div class="toolbar"><select onchange="filterPeriod=this.value;render()" aria-label="Filter periode">'+opts+'</select><span class="meta">'+docs.length+" dokumen • "+mins.length+" notulensi terarsip</span></div>"
+ +(keys.length?keys.map(function(k){
+   return '<div class="card"><h3>Periode '+esc(k)+'</h3><p class="sub">'+groups[k].length+" item terarsip</p>"
+   +groups[k].map(function(g){var x=g.item;return '<div class="item"><span class="chip grey">'+g.type+'</span><h4 style="margin-top:6px">'+esc(x.title)+'</h4><div class="meta">'+fmtDate(x.date)+'</div><div class="row" style="margin-top:9px"><button class="btn soft sm" onclick="toggleArchive(\''+(g.type==="Dokumen"?"docs":"minutes")+'\',\''+x.id+'\')">Pulihkan dari Arsip</button></div></div>'}).join("")+"</div>";
+ }).join(""):'<div class="empty"><b>Arsip kosong</b>Arsipkan dokumen/notulensi yang sudah selesai dari menu masing-masing.</div>');
+}
+function vEkspor(){
+ return head("Ekspor","Hasilkan dokumen siap kirim dan paket arsip lengkap.")
+ +'<div class="grid2">'
+ +'<div class="card"><h3>Notulensi &amp; Tindak Lanjut</h3><p class="sub">Seluruh notulensi beserta keputusan dan status tindak lanjut.</p><div class="row">'
+ +'<button class="btn" onclick="exportAllPDF()">Unduh PDF</button><button class="btn soft" onclick="exportAllWord()">Unduh Word</button></div></div>'
+ +'<div class="card"><h3>Paket ZIP Lengkap</h3><p class="sub">Berisi data JSON, notulensi Word, daftar dokumen CSV, tindak lanjut CSV, dan README.</p><div class="row">'
+ +'<button class="btn" onclick="exportZip()">Unduh Paket ZIP</button></div></div>'
+ +'<div class="card"><h3>Rekap CSV</h3><p class="sub">Untuk dibuka di Excel: daftar dokumen dan tindak lanjut.</p><div class="row">'
+ +'<button class="btn soft" onclick="downloadCSV(\'dokumen\')">Dokumen CSV</button><button class="btn soft" onclick="downloadCSV(\'tindak\')">Tindak Lanjut CSV</button></div></div>'
+ +'<div class="card"><h3>Per Notulensi</h3><p class="sub">Ekspor satu notulensi dari menu Notulensi → tombol Word/PDF pada tiap item, atau buka detailnya.</p><button class="btn ghost" onclick="view=\'notulensi\';render()">Ke Menu Notulensi</button></div>'
+ +"</div>";
+}
+var CHECKS=[
+ ["tambah-notulensi","Buat & edit notulensi","Judul, peserta, agenda, topik, keputusan tersimpan."],
+ ["tindak-lanjut","Tindak lanjut + foto bukti","PIC, target, status, dan foto dari kamera/galeri HP."],
+ ["lampiran","Lampiran dokumen","Foto/file dokumen tampil dan tersimpan setelah aplikasi ditutup."],
+ ["pengingat","Pengingat lewat target","Item melewati target tampil merah di Dashboard."],
+ ["arsip","Arsip per periode","Arsipkan lalu pulihkan dokumen/notulensi."],
+ ["ekspor","Ekspor PDF/Word/ZIP","File terunduh dan bisa dibuka di HP/komputer."],
+ ["backup","Backup & pulihkan","Unduh backup JSON lalu impor kembali tanpa dobel."],
+ ["offline","Mode offline / PWA","Setelah terpasang, aplikasi terbuka tanpa internet."]
+];
+function vLainnya(){
+ return head("Lainnya","Backup terpadu, checklist uji perangkat, versi, dan reset.")
+ +'<div class="grid2"><div>'
+ +'<div class="card"><h3>Backup Terpadu</h3><p class="sub">Satu file JSON berisi dokumen, notulensi, tindak lanjut, dan checklist, lengkap dengan checksum untuk verifikasi saat impor.'+(state.meta.lastBackup?"<br>Backup terakhir: <b>"+esc(state.meta.lastBackup)+"</b>":"")+'</p><div class="row">'
+ +'<button class="btn" onclick="exportBackup()">Unduh Backup JSON</button><button class="btn soft" onclick="document.getElementById(\'importFile\').click()">Impor / Pulihkan</button></div>'
+ +'<div id="importPreview"></div></div>'
+ +'<div class="card"><h3>Versi &amp; Update</h3><p class="sub">Dokumen dan Notulensi v'+VERSION+' — tanpa login, data tersimpan lokal di perangkat ini.'+(state.meta.lastCheck?"<br>Cek update terakhir: "+esc(state.meta.lastCheck):"")+'</p><div class="row"><button class="btn soft" onclick="checkUpdate()">Cek Update</button></div><div id="updateResult" style="margin-top:10px"></div></div>'
+ +'<div class="card"><h3>Reset Data</h3><p class="sub">Reset kosong menghapus semua data di perangkat ini. Backup dulu bila masih diperlukan.</p><div class="row">'
+ +'<button class="btn danger" onclick="confirmReset()">Reset Kosongkan Semua</button><button class="btn ghost" onclick="confirmSeed()">Muat Ulang Data Contoh</button></div></div>'
+ +'</div><div class="card"><h3>Checklist Uji Perangkat</h3><p class="sub">Tandai hasil uji nyata di HP. Status tidak otomatis lulus.</p>'
+ +CHECKS.map(function(c){var st=state.checklist[c[0]]||"Belum diuji";
+   return '<div class="check"><div class="grow"><b>'+c[1]+"</b><span>"+c[2]+'</span></div><div class="seg">'
+   +["Belum diuji","Lulus","Gagal"].map(function(s){return '<button class="'+(st===s?"on":"")+'" onclick="setCheck(\''+c[0]+'\',\''+s+'\')">'+s+"</button>"}).join("")+"</div></div>"}).join("")
+ +"</div></div>";
+}
+function render(){
+ renderNav();
+ var fn={dashboard:vDashboard,dokumen:vDokumen,notulensi:vNotulensi,tindak:vTindak,arsip:vArsip,ekspor:vEkspor,lainnya:vLainnya}[view];
+ $("#app").innerHTML=fn();
+}
+function renderListOnly(){
+ var el=$("#listArea");if(!el){render();return}
+ if(view==="dokumen")el.innerHTML=docList(state.docs.filter(function(d){return!d.archived&&matchQ(d.title+" "+d.cat+" "+d.desc+" "+(d.fileName||""))}));
+ else if(view==="notulensi")el.innerHTML=minuteList(state.minutes.filter(function(m){return!m.archived&&matchQ(m.title+" "+m.place+" "+m.participants+" "+m.agenda)}));
+ else if(view==="tindak")el.innerHTML=actionList();
+ else render();
+}
+$("#gsearch").addEventListener("input",function(e){
+ query=e.target.value;
+ if(query){ // lompat ke hasil paling relevan
+   var inMin=state.minutes.some(function(m){return matchQ(m.title+" "+m.participants+" "+m.place)});
+   var inDoc=state.docs.some(function(d){return matchQ(d.title+" "+d.cat)});
+   var inAct=state.actions.some(function(a){return matchQ(a.title+" "+a.pic)});
+   view=inMin?"notulensi":(inDoc?"dokumen":(inAct?"tindak":"notulensi"));detailMinute=null;
+ }
+ render();
+ var gs=$("#gsearch");gs.focus();gs.setSelectionRange(gs.value.length,gs.value.length);
+});
+
+/* ---------- Modal & forms ---------- */
+function openModal(html){$("#sheet").innerHTML=html;$("#modal").classList.add("open")}
+function closeModal(){$("#modal").classList.remove("open")}
+$("#modal").addEventListener("click",function(e){if(e.target.id==="modal")closeModal()});
+function formHead(t){return '<div class="row" style="justify-content:space-between"><h3>'+t+'</h3><button class="btn ghost sm" onclick="closeModal()">✕ Tutup</button></div>'}
+function readFile(input,cb){
+ var f=input.files&&input.files[0];if(!f){cb(null);return}
+ if(f.type.indexOf("image/")===0&&f.size<2500000){var r=new FileReader();r.onload=function(){cb({name:f.name,data:r.result})};r.readAsDataURL(f)}
+ else cb({name:f.name,data:""});
+}
+var pendingFile=null;
+function openDocForm(id){
+ var d=id?state.docs.find(function(x){return x.id===id}):{title:"",cat:"Surat",date:today(),desc:"",fileName:"",fileData:""};
+ pendingFile=null;
+ openModal(formHead(id?"Edit Dokumen":"Tambah Dokumen")
+ +'<label class="f">Judul dokumen *</label><input class="t" id="f_title" value="'+esc(d.title)+'" placeholder="cth. Surat Tugas Kunjungan">'
+ +'<div class="f2"><div><label class="f">Kategori</label><select class="t" id="f_cat">'+["Surat","Berita Acara","Hasil Lab","Kontrak","Laporan","Foto Lapangan","Lainnya"].map(function(c){return '<option '+(d.cat===c?"selected":"")+">"+c+"</option>"}).join("")+'</select></div>'
+ +'<div><label class="f">Tanggal</label><input class="t" type="date" id="f_date" value="'+d.date+'"></div></div>'
+ +'<label class="f">Keterangan</label><textarea class="t" id="f_desc" placeholder="Isi ringkas dokumen…">'+esc(d.desc)+"</textarea>"
+ +'<label class="f">Lampiran foto/file</label><input class="t" type="file" id="f_file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx">'
+ +(d.fileName?'<p class="meta">Lampiran saat ini: <b>'+esc(d.fileName)+"</b> — pilih file baru untuk mengganti.</p>":"")
+ +'<p class="meta">Foto di bawah 2,5 MB tersimpan sebagai pratinjau. File lain tersimpan nama filenya; simpan file asli di folder arsip Anda.</p>'
+ +'<div class="row" style="margin-top:16px"><button class="btn" onclick="saveDoc(\''+(id||"")+'\')">Simpan Dokumen</button><button class="btn ghost" onclick="closeModal()">Batal</button></div>');
+ $("#f_file").addEventListener("change",function(){readFile(this,function(r){pendingFile=r;if(r)toast("Lampiran dipilih: "+r.name)})});
+}
+function saveDoc(id){
+ var title=$("#f_title").value.trim();if(!title){toast("Judul dokumen wajib diisi.");return}
+ var data={title:title,cat:$("#f_cat").value,date:$("#f_date").value||today(),desc:$("#f_desc").value.trim()};
+ if(id){var d=state.docs.find(function(x){return x.id===id});Object.assign(d,data);if(pendingFile){d.fileName=pendingFile.name;d.fileData=pendingFile.data}}
+ else state.docs.unshift(Object.assign({id:uid("DOC"),fileName:pendingFile?pendingFile.name:"",fileData:pendingFile?pendingFile.data:"",archived:false},data));
+ save();closeModal();view="dokumen";render();toast("Dokumen tersimpan.");
+}
+var topicCount=0;
+function topicFields(t,i){
+ return '<div class="topic" data-topic><div class="row" style="justify-content:space-between"><b>Topik '+(i+1)+'</b><button class="btn danger sm" type="button" onclick="this.closest(\'[data-topic]\').remove()">Hapus Topik</button></div>'
+ +'<label class="f">Judul topik</label><input class="t tp-title" value="'+esc(t?t.title:"")+'" placeholder="cth. Realisasi pemupukan">'
+ +'<label class="f">Pembahasan</label><textarea class="t tp-discuss" placeholder="Apa yang dibahas…">'+esc(t?t.discuss:"")+"</textarea>"
+ +'<label class="f">Keputusan</label><textarea class="t tp-decision" placeholder="Keputusan yang disepakati…">'+esc(t?t.decision:"")+"</textarea></div>";
+}
+function openMinuteForm(id){
+ var m=id?state.minutes.find(function(x){return x.id===id}):{title:"",date:today(),place:"",participants:"",agenda:"",topics:[{title:"",discuss:"",decision:""}]};
+ openModal(formHead(id?"Edit Notulensi":"Buat Notulensi")
+ +'<label class="f">Judul rapat *</label><input class="t" id="f_title" value="'+esc(m.title)+'" placeholder="cth. Rapat Evaluasi Pemupukan">'
+ +'<div class="f2"><div><label class="f">Tanggal</label><input class="t" type="date" id="f_date" value="'+m.date+'"></div>'
+ +'<div><label class="f">Tempat</label><input class="t" id="f_place" value="'+esc(m.place)+'" placeholder="cth. Kantor Kebun"></div></div>'
+ +'<label class="f">Peserta</label><input class="t" id="f_part" value="'+esc(m.participants)+'" placeholder="Pisahkan dengan koma">'
+ +'<label class="f">Agenda</label><textarea class="t" id="f_agenda" placeholder="Agenda rapat…">'+esc(m.agenda)+"</textarea>"
+ +'<div id="topics">'+m.topics.map(topicFields).join("")+"</div>"
+ +'<button class="btn soft" type="button" onclick="addTopic()">+ Tambah Topik Pembahasan</button>'
+ +'<div class="row" style="margin-top:16px"><button class="btn" onclick="saveMinute(\''+(id||"")+'\')">Simpan Notulensi</button><button class="btn ghost" onclick="closeModal()">Batal</button></div>');
+}
+function addTopic(){var d=document.createElement("div");d.innerHTML=topicFields(null,document.querySelectorAll("[data-topic]").length);$("#topics").appendChild(d.firstChild)}
+function saveMinute(id){
+ var title=$("#f_title").value.trim();if(!title){toast("Judul rapat wajib diisi.");return}
+ var topics=[];document.querySelectorAll("[data-topic]").forEach(function(el){
+   var t=el.querySelector(".tp-title").value.trim(),di=el.querySelector(".tp-discuss").value.trim(),de=el.querySelector(".tp-decision").value.trim();
+   if(t||di||de)topics.push({title:t||"Topik",discuss:di,decision:de});
+ });
+ if(!topics.length){toast("Isi minimal satu topik pembahasan.");return}
+ var data={title:title,date:$("#f_date").value||today(),place:$("#f_place").value.trim(),participants:$("#f_part").value.trim(),agenda:$("#f_agenda").value.trim(),topics:topics};
+ if(id)Object.assign(state.minutes.find(function(x){return x.id===id}),data);
+ else{data.id=uid("NOT");data.archived=false;state.minutes.unshift(data)}
+ save();closeModal();view="notulensi";detailMinute=data.id||id;render();toast("Notulensi tersimpan.");
+}
+function openActionForm(id,minuteId){
+ var a=id?state.actions.find(function(x){return x.id===id}):{title:"",minuteId:minuteId||"",pic:"",target:today(),status:"Belum",priority:"Sedang",note:"",photo:"",photoName:""};
+ pendingFile=null;
+ var opts='<option value="">— Tanpa notulensi —</option>'+state.minutes.map(function(m){return '<option value="'+m.id+'" '+(a.minuteId===m.id?"selected":"")+">"+esc(m.title)+"</option>"}).join("");
+ openModal(formHead(id?"Edit Tindak Lanjut":"Tambah Tindak Lanjut")
+ +'<label class="f">Tindak lanjut *</label><input class="t" id="f_title" value="'+esc(a.title)+'" placeholder="cth. Konfirmasi jadwal pengiriman pupuk">'
+ +'<label class="f">Dari notulensi</label><select class="t" id="f_minute">'+opts+"</select>"
+ +'<div class="f2"><div><label class="f">PIC *</label><input class="t" id="f_pic" value="'+esc(a.pic)+'" placeholder="Nama penanggung jawab"></div>'
+ +'<div><label class="f">Target tanggal *</label><input class="t" type="date" id="f_target" value="'+a.target+'"></div></div>'
+ +'<div class="f2"><div><label class="f">Status</label><select class="t" id="f_status">'+["Belum","Diproses","Selesai"].map(function(s){return '<option '+(a.status===s?"selected":"")+">"+s+"</option>"}).join("")+'</select></div>'
+ +'<div><label class="f">Prioritas</label><select class="t" id="f_prio">'+["Tinggi","Sedang","Rendah"].map(function(s){return '<option '+(a.priority===s?"selected":"")+">"+s+"</option>"}).join("")+"</select></div></div>"
+ +'<label class="f">Catatan</label><textarea class="t" id="f_note" placeholder="Catatan tindak lanjut…">'+esc(a.note)+"</textarea>"
+ +'<label class="f">Foto bukti</label><input class="t" type="file" id="f_file" accept="image/*">'
+ +(safeImg(a.photo)?'<img class="thumb" src="'+safeImg(a.photo)+'" alt="Foto bukti saat ini">':"")
+ +'<div class="row" style="margin-top:16px"><button class="btn" onclick="saveAction(\''+(id||"")+'\')">Simpan Tindak Lanjut</button><button class="btn ghost" onclick="closeModal()">Batal</button></div>');
+ $("#f_file").addEventListener("change",function(){readFile(this,function(r){pendingFile=r;if(r)toast("Foto bukti dipilih: "+r.name)})});
+}
+function saveAction(id){
+ var title=$("#f_title").value.trim(),pic=$("#f_pic").value.trim(),target=$("#f_target").value;
+ if(!title||!pic||!target){toast("Tindak lanjut, PIC, dan target wajib diisi.");return}
+ var data={title:title,minuteId:$("#f_minute").value,pic:pic,target:target,status:$("#f_status").value,priority:$("#f_prio").value,note:$("#f_note").value.trim()};
+ if(id){var a=state.actions.find(function(x){return x.id===id});Object.assign(a,data);if(pendingFile&&pendingFile.data){a.photo=pendingFile.data;a.photoName=pendingFile.name}}
+ else state.actions.unshift(Object.assign({id:uid("TL"),photo:pendingFile?pendingFile.data:"",photoName:pendingFile?pendingFile.name:""},data));
+ save();closeModal();render();toast("Tindak lanjut tersimpan.");
+}
+function showMinute(id){view="notulensi";detailMinute=id;render();window.scrollTo(0,0)}
+function setActionStatus(id,s){var a=state.actions.find(function(x){return x.id===id});a.status=s;save();render();toast(s==="Selesai"?"Tindak lanjut ditandai selesai.":"Status diperbarui: "+s)}
+function toggleArchive(kind,id){var x=state[kind].find(function(i){return i.id===id});x.archived=!x.archived;save();render();toast(x.archived?"Dipindahkan ke Arsip per Periode.":"Dipulihkan dari arsip.")}
+function confirmBox(title,body,btnLabel,fnName){
+ openModal(formHead(title)+'<p style="line-height:1.65">'+body+'</p><div class="row" style="margin-top:16px"><button class="btn danger" onclick="'+fnName+'()">'+btnLabel+'</button><button class="btn ghost" onclick="closeModal()">Batal</button></div>');
+}
+var pendingDelete=null;
+function delDoc(id){pendingDelete=function(){state.docs=state.docs.filter(function(x){return x.id!==id});save();closeModal();render();toast("Dokumen dihapus.")};confirmBox("Hapus Dokumen?","Dokumen ini akan dihapus dari perangkat. Tindakan ini tidak bisa dibatalkan.","Ya, Hapus","runPendingDelete")}
+function delMinute(id){pendingDelete=function(){state.minutes=state.minutes.filter(function(x){return x.id!==id});state.actions.forEach(function(a){if(a.minuteId===id)a.minuteId=""});detailMinute=null;save();closeModal();render();toast("Notulensi dihapus.")};confirmBox("Hapus Notulensi?","Notulensi dihapus. Tindak lanjut terkait tetap ada tanpa tautan notulensi.","Ya, Hapus","runPendingDelete")}
+function delAction(id){pendingDelete=function(){state.actions=state.actions.filter(function(x){return x.id!==id});save();closeModal();render();toast("Tindak lanjut dihapus.")};confirmBox("Hapus Tindak Lanjut?","Item tindak lanjut ini akan dihapus dari perangkat.","Ya, Hapus","runPendingDelete")}
+function runPendingDelete(){if(pendingDelete)pendingDelete();pendingDelete=null}
+function confirmReset(){confirmBox("Reset Kosongkan Semua?","Semua dokumen, notulensi, tindak lanjut, dan checklist di perangkat ini akan dihapus menjadi kosong. Unduh backup dulu bila masih diperlukan.","Ya, Reset Kosong","doReset")}
+function doReset(){state={docs:[],minutes:[],actions:[],checklist:{},meta:{lastBackup:"",lastCheck:""}};save();closeModal();view="dashboard";render();toast("Data dikosongkan. Mulai dari nol.")}
+function confirmSeed(){confirmBox("Muat Ulang Data Contoh?","Data saat ini diganti dengan data contoh fiktif.","Ya, Muat Contoh","doSeed")}
+function doSeed(){state=seed();save();closeModal();view="dashboard";render();toast("Data contoh fiktif dimuat.")}
+function setCheck(k,s){state.checklist[k]=s;save();render()}
+function checkUpdate(){
+ state.meta.lastCheck=new Date().toLocaleString("id-ID");save();
+ var el=$("#updateResult");
+ if(el)el.innerHTML='<div class="note">Versi terpasang <b>v'+VERSION+"</b>. "+(navigator.onLine?"Perangkat online — pada PWA terpasang, versi terbaru diunduh otomatis saat aplikasi dibuka.":"Perangkat offline — cek lagi saat ada koneksi.")+"</div>";
+ renderNav();
+}
+
+/* ---------- Ekspor: Word, PDF, CSV, ZIP, Backup ---------- */
+function download(name,blob){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},600)}
+function minuteHTML(m){
+ var acts=state.actions.filter(function(a){return a.minuteId===m.id});
+ return "<h2>"+esc(m.title)+"</h2><table border='1' cellspacing='0' cellpadding='6' style='border-collapse:collapse'>"
+ +"<tr><td><b>Tanggal</b></td><td>"+fmtDate(m.date)+"</td></tr><tr><td><b>Tempat</b></td><td>"+esc(m.place)+"</td></tr>"
+ +"<tr><td><b>Peserta</b></td><td>"+esc(m.participants)+"</td></tr><tr><td><b>Agenda</b></td><td>"+esc(m.agenda)+"</td></tr></table>"
+ +m.topics.map(function(t,i){return "<h3>"+(i+1)+". "+esc(t.title)+"</h3><p><b>Pembahasan:</b> "+esc(t.discuss)+"</p><p><b>Keputusan:</b> "+esc(t.decision)+"</p>"}).join("")
+ +(acts.length?"<h3>Tindak Lanjut</h3><table border='1' cellspacing='0' cellpadding='6' style='border-collapse:collapse'><tr><th>Tindak Lanjut</th><th>PIC</th><th>Target</th><th>Status</th></tr>"
+   +acts.map(function(a){return "<tr><td>"+esc(a.title)+"</td><td>"+esc(a.pic)+"</td><td>"+fmtDate(a.target)+"</td><td>"+esc(a.status)+"</td></tr>"}).join("")+"</table>":"");
+}
+function wordBlob(bodyHtml){
+ return new Blob(["<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><style>body{font-family:Calibri,Arial,sans-serif}h1{color:#14532d}table{width:100%}</style></head><body>"+bodyHtml+"</body></html>"],{type:"application/msword"});
+}
+function slugName(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"notulensi"}
+function exportMinuteWord(id){var m=state.minutes.find(function(x){return x.id===id});download("notulensi-"+slugName(m.title)+".doc",wordBlob("<h1>Notulensi Rapat</h1>"+minuteHTML(m)));toast("Word notulensi diunduh.")}
+function exportAllWord(){
+ var body="<h1>Dokumen dan Notulensi — Rekap</h1><p>Diunduh "+new Date().toLocaleString("id-ID")+"</p>"
+ +state.minutes.map(minuteHTML).join("<hr>")
+ +"<h2>Daftar Dokumen</h2><table border='1' cellspacing='0' cellpadding='6' style='border-collapse:collapse'><tr><th>Judul</th><th>Kategori</th><th>Tanggal</th><th>Lampiran</th></tr>"
+ +state.docs.map(function(d){return "<tr><td>"+esc(d.title)+"</td><td>"+esc(d.cat)+"</td><td>"+fmtDate(d.date)+"</td><td>"+esc(d.fileName||"-")+"</td></tr>"}).join("")+"</table>";
+ download("rekap-dokumen-notulensi.doc",wordBlob(body));toast("Word rekap diunduh.");
+}
+function minuteLines(m){
+ var lines=["NOTULENSI RAPAT","",m.title,"Tanggal : "+fmtDate(m.date),"Tempat  : "+m.place,"Peserta : "+m.participants,"Agenda  : "+m.agenda,""];
+ m.topics.forEach(function(t,i){lines.push((i+1)+". "+t.title,"Pembahasan: "+t.discuss,"Keputusan: "+t.decision,"")});
+ var acts=state.actions.filter(function(a){return a.minuteId===m.id});
+ if(acts.length){lines.push("TINDAK LANJUT");acts.forEach(function(a){lines.push("- "+a.title+" | PIC "+a.pic+" | Target "+fmtDate(a.target)+" | "+a.status)})}
+ return lines;
+}
+function makePDF(lines){
+ // PDF sederhana satu font Helvetica, teks dibungkus per baris
+ var wrapped=[];
+ lines.forEach(function(l){var s=String(l);while(s.length>92){var cut=s.lastIndexOf(" ",92);if(cut<40)cut=92;wrapped.push(s.slice(0,cut));s="   "+s.slice(cut).trim()}wrapped.push(s)});
+ var pages=[];for(var i=0;i<wrapped.length;i+=46)pages.push(wrapped.slice(i,i+46));
+ if(!pages.length)pages=[[]];
+ function escPdf(s){return s.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)").replace(/[^\x20-\x7E]/g,"-")}
+ var objs=[],offsets=[];
+ objs.push("<< /Type /Catalog /Pages 2 0 R >>");
+ var kids=pages.map(function(_,i){return (4+i*2)+" 0 R"}).join(" ");
+ objs.push("<< /Type /Pages /Kids ["+kids+"] /Count "+pages.length+" >>");
+ objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+ pages.forEach(function(pg,i){
+   var content="BT /F1 11 Tf 48 792 Td 15 TL "+pg.map(function(l){return "("+escPdf(l)+") Tj T*"}).join(" ")+" ET";
+   objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents "+(5+i*2)+" 0 R /Resources << /Font << /F1 3 0 R >> >> >>");
+   objs.push("<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream");
+ });
+ var pdf="%PDF-1.4\n";
+ objs.forEach(function(o,i){offsets.push(pdf.length);pdf+=(i+1)+" 0 obj\n"+o+"\nendobj\n"});
+ var xref=pdf.length;
+ pdf+="xref\n0 "+(objs.length+1)+"\n0000000000 65535 f \n";
+ offsets.forEach(function(off){pdf+=String(off).padStart(10,"0")+" 00000 n \n"});
+ pdf+="trailer\n<< /Size "+(objs.length+1)+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF";
+ return new Blob([pdf],{type:"application/pdf"});
+}
+function exportMinutePDF(id){var m=state.minutes.find(function(x){return x.id===id});download("notulensi-"+slugName(m.title)+".pdf",makePDF(minuteLines(m)));toast("PDF notulensi diunduh.")}
+function exportAllPDF(){
+ var lines=["DOKUMEN DAN NOTULENSI - REKAP","Diunduh "+new Date().toLocaleString("id-ID"),""];
+ state.minutes.forEach(function(m){lines=lines.concat(minuteLines(m),["----------------------------------------",""])});
+ lines.push("DAFTAR DOKUMEN");
+ state.docs.forEach(function(d){lines.push("- "+d.title+" | "+d.cat+" | "+fmtDate(d.date)+(d.fileName?" | "+d.fileName:""))});
+ download("rekap-dokumen-notulensi.pdf",makePDF(lines));toast("PDF rekap diunduh.");
+}
+function csvCell(s){return '"'+String(s==null?"":s).replace(/"/g,'""')+'"'}
+function docsCSV(){return "Judul,Kategori,Tanggal,Periode,Lampiran,Keterangan,Arsip\n"+state.docs.map(function(d){return [d.title,d.cat,d.date,periodOf(d.date),d.fileName,d.desc,d.archived?"Ya":"Tidak"].map(csvCell).join(",")}).join("\n")}
+function actionsCSV(){return "Tindak Lanjut,PIC,Target,Status,Prioritas,Notulensi,Catatan\n"+state.actions.map(function(a){return [a.title,a.pic,a.target,a.status,a.priority,minuteTitle(a.minuteId),a.note].map(csvCell).join(",")}).join("\n")}
+function downloadCSV(kind){
+ if(kind==="dokumen")download("daftar-dokumen.csv",new Blob(["\ufeff"+docsCSV()],{type:"text/csv"}));
+ else download("tindak-lanjut.csv",new Blob(["\ufeff"+actionsCSV()],{type:"text/csv"}));
+ toast("CSV diunduh.");
+}
+/* ZIP store-only */
+var CRC_TABLE=null;
+function crc32(bytes){
+ if(!CRC_TABLE){CRC_TABLE=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRC_TABLE[n]=c>>>0}}
+ var crc=0xFFFFFFFF;for(var i=0;i<bytes.length;i++)crc=CRC_TABLE[(crc^bytes[i])&0xFF]^(crc>>>8);return (crc^0xFFFFFFFF)>>>0;
+}
+function makeZip(files){
+ var enc=new TextEncoder(),chunks=[],central=[],offset=0;
+ files.forEach(function(f){
+   var name=enc.encode(f.name),data=typeof f.data==="string"?enc.encode(f.data):f.data,crc=crc32(data);
+   var local=new DataView(new ArrayBuffer(30));
+   local.setUint32(0,0x04034b50,true);local.setUint16(4,20,true);local.setUint16(8,0,true);
+   local.setUint32(14,crc,true);local.setUint32(18,data.length,true);local.setUint32(22,data.length,true);local.setUint16(26,name.length,true);
+   chunks.push(new Uint8Array(local.buffer),name,data);
+   var cen=new DataView(new ArrayBuffer(46));
+   cen.setUint32(0,0x02014b50,true);cen.setUint16(4,20,true);cen.setUint16(6,20,true);
+   cen.setUint32(16,crc,true);cen.setUint32(20,data.length,true);cen.setUint32(24,data.length,true);
+   cen.setUint16(28,name.length,true);cen.setUint32(42,offset,true);
+   central.push(new Uint8Array(cen.buffer),name);
+   offset+=30+name.length+data.length;
+ });
+ var centralSize=central.reduce(function(s,c){return s+c.length},0);
+ var end=new DataView(new ArrayBuffer(22));
+ end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);
+ end.setUint32(12,centralSize,true);end.setUint32(16,offset,true);
+ return new Blob(chunks.concat(central,[new Uint8Array(end.buffer)]),{type:"application/zip"});
+}
+function checksum(str){var h=0;for(var i=0;i<str.length;i++){h=(h*31+str.charCodeAt(i))>>>0}return h.toString(16)}
+function backupPayload(){
+ var core=JSON.stringify({docs:state.docs,minutes:state.minutes,actions:state.actions,checklist:state.checklist});
+ return {app:"dokumen-dan-notulensi",version:VERSION,exportedAt:new Date().toISOString(),checksum:checksum(core),data:JSON.parse(core)};
+}
+function exportBackup(){
+ download("backup-dokumen-notulensi-"+today()+".json",new Blob([JSON.stringify(backupPayload(),null,2)],{type:"application/json"}));
+ state.meta.lastBackup=new Date().toLocaleString("id-ID");save();render();toast("Backup terpadu diunduh.");
+}
+function exportZip(){
+ var body="<h1>Dokumen dan Notulensi — Rekap</h1>"+state.minutes.map(minuteHTML).join("<hr>");
+ var files=[
+  {name:"README.txt",data:"Paket Dokumen dan Notulensi v"+VERSION+"\nDiunduh "+new Date().toLocaleString("id-ID")+"\n\nIsi:\n- backup.json : backup terpadu (impor kembali di menu Lainnya)\n- notulensi.doc : seluruh notulensi & keputusan\n- daftar-dokumen.csv\n- tindak-lanjut.csv\n"},
+  {name:"backup.json",data:JSON.stringify(backupPayload(),null,2)},
+  {name:"notulensi.doc",data:"<html><head><meta charset='utf-8'></head><body>"+body+"</body></html>"},
+  {name:"daftar-dokumen.csv",data:"\ufeff"+docsCSV()},
+  {name:"tindak-lanjut.csv",data:"\ufeff"+actionsCSV()}
+ ];
+ download("paket-dokumen-notulensi-"+today()+".zip",makeZip(files));toast("Paket ZIP diunduh.");
+}
+var pendingImport=null;
+$("#importFile").addEventListener("change",function(){
+ var f=this.files[0];this.value="";if(!f)return;
+ var r=new FileReader();
+ r.onload=function(){
+   try{
+     var p=JSON.parse(r.result);
+     if(p.app!=="dokumen-dan-notulensi"||!p.data)throw new Error("format");
+     var ok=checksum(JSON.stringify(p.data))===p.checksum;
+     pendingImport=sanitizeImport(p.data);
+     var el=$("#importPreview");
+     if(el)el.innerHTML='<div class="note" style="margin-top:12px"><b>Pratinjau impor</b><br>'+pendingImport.docs.length+" dokumen, "+pendingImport.minutes.length+" notulensi, "+pendingImport.actions.length+" tindak lanjut.<br>Checksum: "+(ok?"<b>valid ✓</b>":"<b>tidak cocok ⚠</b>")+'<br><br><button class="btn sm" onclick="applyImport()">Pulihkan Data Ini</button> <button class="btn ghost sm" onclick="pendingImport=null;render()">Batal</button></div>';
+     else toast("Backup terbaca. Buka menu Lainnya untuk memulihkan.");
+   }catch(e){toast("File backup tidak valid untuk aplikasi ini.")}
+ };
+ r.readAsText(f);
+});
+
+function sanitizeImport(data){
+ var idMap={};
+ function cleanId(id,prefix){ if(typeof id==="string"&&/^[A-Za-z0-9-]{1,60}$/.test(id))return id; var n=uid(prefix); idMap[id]=n; return n; }
+ function str(v){return typeof v==="string"?v:""}
+ var docs=(Array.isArray(data.docs)?data.docs:[]).map(function(d){return{id:cleanId(d.id,"DOC"),title:str(d.title),cat:str(d.cat)||"Lainnya",date:/^\d{4}-\d{2}-\d{2}$/.test(d.date)?d.date:today(),desc:str(d.desc),fileName:str(d.fileName),fileData:safeImg(d.fileData),archived:!!d.archived}});
+ var minutes=(Array.isArray(data.minutes)?data.minutes:[]).map(function(m){return{id:cleanId(m.id,"NOT"),title:str(m.title),date:/^\d{4}-\d{2}-\d{2}$/.test(m.date)?m.date:today(),place:str(m.place),participants:str(m.participants),agenda:str(m.agenda),archived:!!m.archived,topics:(Array.isArray(m.topics)?m.topics:[]).map(function(t){return{title:str(t.title),discuss:str(t.discuss),decision:str(t.decision)}})}});
+ var minuteIds={}; minutes.forEach(function(m){minuteIds[m.id]=1});
+ var actions=(Array.isArray(data.actions)?data.actions:[]).map(function(a){var mid=idMap[a.minuteId]||a.minuteId;return{id:cleanId(a.id,"TL"),title:str(a.title),minuteId:minuteIds[mid]?mid:"",pic:str(a.pic),target:/^\d{4}-\d{2}-\d{2}$/.test(a.target)?a.target:today(),status:["Belum","Diproses","Selesai"].indexOf(a.status)>-1?a.status:"Belum",priority:["Tinggi","Sedang","Rendah"].indexOf(a.priority)>-1?a.priority:"Sedang",note:str(a.note),photo:safeImg(a.photo),photoName:str(a.photoName)}});
+ var checklist={}; if(data.checklist&&typeof data.checklist==="object"){Object.keys(data.checklist).forEach(function(k){if(/^[a-z-]+$/.test(k)&&["Belum diuji","Lulus","Gagal"].indexOf(data.checklist[k])>-1)checklist[k]=data.checklist[k]})}
+ return {docs:docs,minutes:minutes,actions:actions,checklist:checklist};
+}
+function applyImport(){
+ if(!pendingImport)return;
+ state.docs=pendingImport.docs||[];state.minutes=pendingImport.minutes||[];state.actions=pendingImport.actions||[];state.checklist=pendingImport.checklist||{};
+ pendingImport=null;save();view="dashboard";render();toast("Data berhasil dipulihkan dari backup.");
+}
+function netStatus(){$("#netBadge").textContent=navigator.onLine?"● Online":"○ Offline — data lokal aman"}
+window.addEventListener("online",netStatus);window.addEventListener("offline",netStatus);
+netStatus();render();
+</script>
+<script>
+if('serviceWorker' in navigator){let refreshing=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!refreshing){refreshing=true;location.reload();}});window.addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register('sw.js');const check=()=>reg.update().catch(()=>{});check();setInterval(check,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'SKIP_WAITING'});});});}catch(e){}});}
+</script></body>
+</html>
