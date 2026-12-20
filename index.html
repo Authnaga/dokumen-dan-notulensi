@@ -99,7 +99,6 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .rpt-org{font-weight:800;letter-spacing:.06em;font-size:1.12rem}
 .rpt-tag{font-size:.78rem;opacity:.85;margin-top:1px}
 .rpt-docno{margin-left:auto;text-align:right;font-size:.76rem;line-height:1.55;position:relative;z-index:1;flex:none}
-.rpt-contoh{display:inline-block;font-size:.66rem;font-weight:800;letter-spacing:.16em;border:1.5px solid #f3d98b;color:#f3d98b;border-radius:4px;padding:2px 7px;vertical-align:middle;margin-left:10px}
 .rpt-title{text-align:center;margin:30px 0 24px}
 .rpt-kicker{font-size:.72rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#8a6d1f;margin:0 0 6px}
 .rpt-title h1{font-family:Fraunces,Georgia,serif;font-weight:700;font-size:2.05rem;line-height:1.14;color:#123c24;margin:0}
@@ -177,7 +176,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
  <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
  <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC…" aria-label="Pencarian global"></div>
- <div class="ver"><span class="badge">v1.1.1</span><span class="badge" id="netBadge">● Online</span></div>
+ <div class="ver"><span class="badge">v1.1.2</span><span class="badge" id="netBadge">● Online</span></div>
 </div></header>
 
 <div class="layout">
@@ -192,7 +191,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 
 <script>
 "use strict";
-var VERSION="1.1.1", KEY="dokumen-notulensi-v1";
+var VERSION="1.1.2", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -208,14 +207,32 @@ function emptyState(){
 }
 var state;
 try{
- var raw=localStorage.getItem(KEY);
- state=raw?JSON.parse(raw):emptyState();
- if(!state||typeof state!=="object")state=emptyState();
- if(!Array.isArray(state.docs))state.docs=[];
- if(!Array.isArray(state.minutes))state.minutes=[];
- if(!Array.isArray(state.actions))state.actions=[];
- if(!state.checklist||typeof state.checklist!=="object")state.checklist={};
- if(!state.meta||typeof state.meta!=="object")state.meta={lastBackup:"",lastCheck:""};
+ if(localStorage.getItem(WIPE_MARKER)!=="selesai"){
+  /* Kosongkan sekali jalan (v1.1.2): hapus semua data/snapshot lama aplikasi ini
+     — termasuk yang sudah tersimpan sebelumnya — lalu pasang penanda khusus
+     agar pengosongan tidak berulang. Data baru sesudah ini tersimpan normal. */
+  var hapus=[],i,k;
+  for(i=0;i<localStorage.length;i++){k=localStorage.key(i);
+   if(k&&k.indexOf("dokumen-notulensi")===0&&k!==WIPE_MARKER)hapus.push(k);}
+  hapus.forEach(function(k){localStorage.removeItem(k)});
+  try{
+   var hapusSesi=[];
+   for(i=0;i<sessionStorage.length;i++){k=sessionStorage.key(i);
+    if(k&&k.indexOf("dokumen-notulensi")===0)hapusSesi.push(k);}
+   hapusSesi.forEach(function(k){sessionStorage.removeItem(k)});
+  }catch(e2){}
+  localStorage.setItem(WIPE_MARKER,"selesai");
+  state=emptyState();
+ }else{
+  var raw=localStorage.getItem(KEY);
+  state=raw?JSON.parse(raw):emptyState();
+  if(!state||typeof state!=="object")state=emptyState();
+  if(!Array.isArray(state.docs))state.docs=[];
+  if(!Array.isArray(state.minutes))state.minutes=[];
+  if(!Array.isArray(state.actions))state.actions=[];
+  if(!state.checklist||typeof state.checklist!=="object")state.checklist={};
+  if(!state.meta||typeof state.meta!=="object")state.meta={lastBackup:"",lastCheck:""};
+ }
 }catch(e){state=emptyState()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast("Penyimpanan penuh — hapus lampiran besar atau backup lalu reset.")}}
 save();
@@ -545,7 +562,6 @@ function fmtDateLong(s){
  return hari[d.getDay()]+", "+(+p[2])+" "+bulan[+p[1]-1]+" "+p[0];
 }
 function localTodayISO(){var d=new Date();function z(n){return(n<10?"0":"")+n}return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())}
-function isContohTitle(t){return/CONTOH/i.test(String(t||""))}
 function actionPill(a){
  if(a.status==="Selesai")return{pill:"ok",text:"Selesai"};
  if(daysTo(a.target)<0)return{pill:"attn",text:"Lewat target"};
@@ -591,7 +607,6 @@ function buildMinuteReport(m){
  else sections.push({type:"text",heading:"Tindak Lanjut",body:"Belum ada tindak lanjut tercatat dari notulensi ini."});
  sections.push({type:"list",heading:"Kesimpulan",items:kesimpulan});
  return{
-  contoh:isContohTitle(m.title),
   docno:["No. "+m.id,fmtDateLong(m.date)],
   kicker:"Dokumen dan Notulensi · Notulensi Rapat",
   title:m.title||"Notulensi Rapat",
@@ -606,7 +621,7 @@ function buildMinuteReport(m){
   photos:minutePhotos(m),
   lampiranNote:"Tidak ada foto bukti tindak lanjut terlampir pada notulensi ini.",
   foot:"Dokumen dan Notulensi · "+m.id,
-  footCenter:isContohTitle(m.title)?"Data contoh fiktif":"Notulensi rapat"
+  footCenter:"Notulensi rapat"
  };
 }
 function buildAllReport(){
@@ -615,7 +630,6 @@ function buildAllReport(){
  var open=openActions(),od=overdue();
  var done=state.actions.filter(function(a){return a.status==="Selesai"}).length;
  var pct=state.actions.length?Math.round(done/state.actions.length*100):0;
- var allContoh=(mins.length+docs.length)>0&&mins.concat(docs).every(function(x){return isContohTitle(x.title)});
  var sections=[{type:"text",heading:"Ringkasan",body:
    "Laporan ini merangkum "+mins.length+" notulensi dan "+docs.length+" dokumen yang tercatat. "
    +"Dari "+state.actions.length+" tindak lanjut, "+done+" sudah selesai ("+pct+"%), "
@@ -644,7 +658,6 @@ function buildAllReport(){
    title:"Foto "+(photos.length+1)+" — Bukti tindak lanjut: "+a.title+".",
    text:"PIC "+a.pic+", target "+fmtDate(a.target)+", status "+a.status+"."+(a.note?" "+a.note:"")})});
  return{
-  contoh:allContoh,
   docno:["No. REKAP-"+localTodayISO().replace(/-/g,""),fmtDateLong(localTodayISO())],
   kicker:"Dokumen dan Notulensi · Rekap Laporan",
   title:"Rekap Dokumen dan Notulensi",
@@ -664,7 +677,7 @@ function buildAllReport(){
   photos:photos,
   lampiranNote:"Tidak ada foto lampiran gambar pada laporan ini. Lampiran file non-gambar tercatat pada daftar dokumen.",
   foot:"Dokumen dan Notulensi · Rekap "+fmtDate(localTodayISO()),
-  footCenter:allContoh?"Data contoh fiktif":"Rekap laporan"
+  footCenter:"Rekap laporan"
  };
 }
 function reportFor(kind,id){
@@ -679,7 +692,7 @@ var LEAF_SVG='<svg class="rpt-leaf" width="40" height="40" viewBox="0 0 48 48" f
  +'<path d="M24 24c6-4 12-5 18-3-2 6-7 10-13 11" fill="currentColor" opacity=".85"/></svg>';
 function kopHTML(r){
  return'<header class="rpt-kop">'+LEAF_SVG
- +'<div class="rpt-orgwrap"><div class="rpt-org">TIM AGRONOMI'+(r.contoh?'<span class="rpt-contoh">CONTOH</span>':"")+"</div>"
+ +'<div class="rpt-orgwrap"><div class="rpt-org">TIM AGRONOMI</div>'
  +'<div class="rpt-tag">Perkebunan Kelapa Sawit · Dokumen dan Notulensi</div></div>'
  +'<div class="rpt-docno">'+r.docno.map(esc).join("<br>")+"</div></header>";
 }
@@ -776,8 +789,7 @@ function wordIdent(ident){
 function wordKop(r){
  return'<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;background:#14532d;border-bottom:4px double #c19a3d"><tr>'
  +'<td valign="middle" style="padding:16px 18px;color:#f2f6ee">'
- +'<div style="font-size:14pt;font-weight:bold;letter-spacing:.06em">TIM AGRONOMI'
- +(r.contoh?' <span style="border:1.5px solid #f3d98b;color:#f3d98b;font-size:8pt;letter-spacing:.16em;padding:2px 7px">CONTOH</span>':"")+"</div>"
+ +'<div style="font-size:14pt;font-weight:bold;letter-spacing:.06em">TIM AGRONOMI</div>'
  +'<div style="font-size:9pt;color:#d7e6d2">Perkebunan Kelapa Sawit · Dokumen dan Notulensi</div></td>'
  +'<td valign="middle" align="right" style="padding:16px 18px;color:#f2f6ee;font-size:9pt">'
  +r.docno.map(esc).join("<br>")+"</td></tr></table>";
@@ -1005,11 +1017,6 @@ async function makeReportPDF(r){
   ellipse(lx-10,50,11.5,5,-28,"#c9a94e");ellipse(lx+10,50,11.5,5,28,"#e8cf8a");
   var ox=M+52;
   text("TIM AGRONOMI",ox,43,"helvB",14.5,"#f2f6ee",null,0.8);
-  if(r.contoh){
-   var bw=pdfTextW("CONTOH","helvB",7)+1.6*5+16,bx=ox+pdfTextW("TIM AGRONOMI","helvB",14.5)+0.8*11+12;
-   rect(bx,29,bw,16,null,"#f3d98b",1.2);
-   text("CONTOH",bx+bw/2,40.5,"helvB",7,"#f3d98b","center",1.6);
-  }
   text("Perkebunan Kelapa Sawit · Dokumen dan Notulensi",ox,61,"helv",9,"#d7e6d2");
   text(r.docno[0],PW-M,41,"helvB",8.5,"#ffffff","right");
   text(r.docno[1],PW-M,57,"helv",8.5,"#d7e6d2","right");
