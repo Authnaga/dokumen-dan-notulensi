@@ -177,7 +177,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
  <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
  <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC…" aria-label="Pencarian global"></div>
- <div class="ver"><span class="badge">v1.1.0</span><span class="badge" id="netBadge">● Online</span></div>
+ <div class="ver"><span class="badge">v1.1.1</span><span class="badge" id="netBadge">● Online</span></div>
 </div></header>
 
 <div class="layout">
@@ -192,7 +192,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 
 <script>
 "use strict";
-var VERSION="1.1.0", KEY="dokumen-notulensi-v1";
+var VERSION="1.1.1", KEY="dokumen-notulensi-v1";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -203,32 +203,20 @@ function periodOf(s){if(!s)return"Tanpa periode";var m=["Januari","Februari","Ma
 function daysTo(s){if(!s)return 999;return Math.round((new Date(s+"T00:00:00")-new Date(today()+"T00:00:00"))/864e5)}
 function toast(msg){var t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show")},2800)}
 
-function seed(){
- return {
-  docs:[
-   {id:"DOC-001",title:"CONTOH — Surat Tugas Kunjungan Kebun",cat:"Surat",date:"2026-12-15",desc:"Surat tugas tim agronomis untuk kunjungan wilayah contoh.",fileName:"surat-tugas-contoh.pdf",fileData:"",archived:false},
-   {id:"DOC-002",title:"CONTOH — Hasil Analisa Daun Blok B01",cat:"Hasil Lab",date:"2026-12-10",desc:"Lampiran hasil analisa daun contoh, tindak lanjut rekomendasi pemupukan.",fileName:"hasil-lab-contoh.jpg",fileData:"",archived:false},
-   {id:"DOC-003",title:"CONTOH — Berita Acara Serah Terima Pupuk",cat:"Berita Acara",date:"2026-11-24",desc:"Berita acara contoh yang sudah diarsipkan per periode.",fileName:"ba-serah-terima.pdf",fileData:"",archived:true}
-  ],
-  minutes:[
-   {id:"NOT-001",title:"CONTOH — Rapat Evaluasi Pemupukan Semester",date:"2026-12-16",place:"Kantor Kebun Contoh",participants:"Agronomis, Manager Kebun, Asisten Afdeling, Mandor Pupuk",agenda:"Evaluasi realisasi pemupukan, kendala pengangkutan, jadwal semester berikutnya",archived:false,
-    topics:[
-     {title:"Realisasi pemupukan",discuss:"Realisasi mencapai 92% dari rencana. Blok dengan akses jalan rusak tertunda dua minggu.",decision:"Sisa aplikasi blok tertunda diselesaikan sebelum akhir bulan, prioritas blok produksi tinggi."},
-     {title:"Ketersediaan pupuk",discuss:"Stok gudang cukup untuk satu rotasi, pengiriman berikutnya belum terjadwal pasti.",decision:"Konfirmasi jadwal pengiriman ke pemasok minggu ini dan laporkan ke manager."}
-    ]},
-   {id:"NOT-002",title:"CONTOH — Koordinasi Observasi & Sensus Pokok",date:"2026-12-08",place:"Ruang Rapat Estate Contoh",participants:"Agronomis, Kepala Afdeling, Tim Observasi",agenda:"Jadwal observasi blok prioritas dan pembagian titik sampel",archived:false,
-    topics:[{title:"Pembagian titik sampel",discuss:"Titik sampel mengikuti blok prioritas produksi rendah.",decision:"Observasi dimulai dari blok produksi terendah, hasil dibahas dua minggu lagi."}]}
-  ],
-  actions:[
-   {id:"TL-001",title:"Selesaikan sisa aplikasi pupuk blok tertunda",minuteId:"NOT-001",pic:"Asisten Afdeling",target:"2026-12-18",status:"Diproses",priority:"Tinggi",note:"Prioritas blok produksi tinggi.",photo:"",photoName:""},
-   {id:"TL-002",title:"Konfirmasi jadwal pengiriman pupuk ke pemasok",minuteId:"NOT-001",pic:"Manager Kebun",target:"2026-12-23",status:"Belum",priority:"Sedang",note:"Laporkan hasil konfirmasi ke grup koordinasi.",photo:"",photoName:""},
-   {id:"TL-003",title:"Mulai observasi blok produksi terendah",minuteId:"NOT-002",pic:"Tim Observasi",target:"2026-12-12",status:"Selesai",priority:"Sedang",note:"Selesai, foto bukti terlampir di laporan observasi.",photo:"",photoName:""}
-  ],
-  checklist:{}, meta:{lastBackup:"",lastCheck:"",seeded:true}
- };
+function emptyState(){
+ return {docs:[],minutes:[],actions:[],checklist:{},meta:{lastBackup:"",lastCheck:""}};
 }
 var state;
-try{var raw=localStorage.getItem(KEY);state=raw?JSON.parse(raw):seed();if(!state.docs)state=seed();}catch(e){state=seed()}
+try{
+ var raw=localStorage.getItem(KEY);
+ state=raw?JSON.parse(raw):emptyState();
+ if(!state||typeof state!=="object")state=emptyState();
+ if(!Array.isArray(state.docs))state.docs=[];
+ if(!Array.isArray(state.minutes))state.minutes=[];
+ if(!Array.isArray(state.actions))state.actions=[];
+ if(!state.checklist||typeof state.checklist!=="object")state.checklist={};
+ if(!state.meta||typeof state.meta!=="object")state.meta={lastBackup:"",lastCheck:""};
+}catch(e){state=emptyState()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast("Penyimpanan penuh — hapus lampiran besar atau backup lalu reset.")}}
 save();
 
@@ -277,7 +265,7 @@ function vDashboard(){
  +'<div class="stat warn"><b>'+od.length+'</b><span>Lewat target</span></div></div>'
  +(od.length?'<div class="card" style="border-color:#f3c2bd"><h3>⚠ Pengingat lewat target</h3><p class="sub">Segera tindak lanjuti atau perbarui targetnya.</p>'+od.map(actionItem).join("")+"</div>":"")
  +'<div class="grid2"><div class="card"><h3>Tindak lanjut terdekat</h3><p class="sub">Diurutkan dari target paling dekat.</p>'
- +(upcoming.length?upcoming.map(actionItem).join(""):'<div class="empty"><b>Tidak ada yang terbuka</b>Semua tindak lanjut sudah selesai.</div>')
+ +(upcoming.length?upcoming.map(actionItem).join(""):(state.actions.length?'<div class="empty"><b>Tidak ada yang terbuka</b>Semua tindak lanjut sudah selesai.</div>':'<div class="empty"><b>Belum ada tindak lanjut</b>Tambah tindak lanjut pertama dari tombol di atas.</div>'))
  +'<div style="margin-top:12px"><div class="row" style="justify-content:space-between"><b>Ketuntasan tindak lanjut</b><span>'+done+'/'+state.actions.length+' ('+pct+'%)</span></div><div class="progress" style="margin-top:7px"><i style="width:'+pct+'%"></i></div></div></div>'
  +'<div class="card"><h3>Notulensi terbaru</h3><p class="sub">Klik untuk melihat pembahasan dan keputusan.</p>'
  +(recent.length?recent.map(function(m){return '<div class="item"><h4>'+esc(m.title)+'</h4><div class="meta">'+fmtDate(m.date)+" • "+esc(m.place)+"<br>"+esc(m.participants)+'</div><div style="margin-top:9px"><button class="btn soft sm" onclick="showMinute(\''+m.id+'\')">Buka Notulensi</button></div></div>'}).join(""):'<div class="empty"><b>Belum ada notulensi</b>Buat notulensi pertama dari tombol di atas.</div>')
@@ -404,7 +392,7 @@ function vLainnya(){
  +'<div id="importPreview"></div></div>'
  +'<div class="card"><h3>Versi &amp; Update</h3><p class="sub">Dokumen dan Notulensi v'+VERSION+' — tanpa login, data tersimpan lokal di perangkat ini.'+(state.meta.lastCheck?"<br>Cek update terakhir: "+esc(state.meta.lastCheck):"")+'</p><div class="row"><button class="btn soft" onclick="checkUpdate()">Cek Update</button></div><div id="updateResult" style="margin-top:10px"></div></div>'
  +'<div class="card"><h3>Reset Data</h3><p class="sub">Reset kosong menghapus semua data di perangkat ini. Backup dulu bila masih diperlukan.</p><div class="row">'
- +'<button class="btn danger" onclick="confirmReset()">Reset Kosongkan Semua</button><button class="btn ghost" onclick="confirmSeed()">Muat Ulang Data Contoh</button></div></div>'
+ +'<button class="btn danger" onclick="confirmReset()">Reset Kosongkan Semua</button></div></div>'
  +'</div><div class="card"><h3>Checklist Uji Perangkat</h3><p class="sub">Tandai hasil uji nyata di HP. Status tidak otomatis lulus.</p>'
  +CHECKS.map(function(c){var st=state.checklist[c[0]]||"Belum diuji";
    return '<div class="check"><div class="grow"><b>'+c[1]+"</b><span>"+c[2]+'</span></div><div class="seg">'
@@ -536,9 +524,7 @@ function delMinute(id){pendingDelete=function(){state.minutes=state.minutes.filt
 function delAction(id){pendingDelete=function(){state.actions=state.actions.filter(function(x){return x.id!==id});save();closeModal();render();toast("Tindak lanjut dihapus.")};confirmBox("Hapus Tindak Lanjut?","Item tindak lanjut ini akan dihapus dari perangkat.","Ya, Hapus","runPendingDelete")}
 function runPendingDelete(){if(pendingDelete)pendingDelete();pendingDelete=null}
 function confirmReset(){confirmBox("Reset Kosongkan Semua?","Semua dokumen, notulensi, tindak lanjut, dan checklist di perangkat ini akan dihapus menjadi kosong. Unduh backup dulu bila masih diperlukan.","Ya, Reset Kosong","doReset")}
-function doReset(){state={docs:[],minutes:[],actions:[],checklist:{},meta:{lastBackup:"",lastCheck:""}};save();closeModal();view="dashboard";render();toast("Data dikosongkan. Mulai dari nol.")}
-function confirmSeed(){confirmBox("Muat Ulang Data Contoh?","Data saat ini diganti dengan data contoh fiktif.","Ya, Muat Contoh","doSeed")}
-function doSeed(){state=seed();save();closeModal();view="dashboard";render();toast("Data contoh fiktif dimuat.")}
+function doReset(){state=emptyState();save();closeModal();view="dashboard";render();toast("Data dikosongkan. Mulai dari nol.")}
 function setCheck(k,s){state.checklist[k]=s;save();render()}
 function checkUpdate(){
  state.meta.lastCheck=new Date().toLocaleString("id-ID");save();
