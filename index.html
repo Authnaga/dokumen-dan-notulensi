@@ -191,7 +191,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
  <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
  <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC…" aria-label="Pencarian global"></div>
- <div class="ver"><span class="badge">v1.2.0</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
+ <div class="ver"><span class="badge">v1.2.1</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
 </div></header>
 
 <div class="layout">
@@ -206,7 +206,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
 
 <script>
 "use strict";
-var VERSION="1.2.0", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
+var VERSION="1.2.1", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -600,7 +600,7 @@ function minuteList(list){
   var acts=state.actions.filter(function(a){return a.minuteId===m.id});
   return '<div class="item"><h4>'+esc(m.title)+'</h4><div class="meta">'+fmtDate(m.date)+" • "+esc(m.place)+"<br>Peserta: "+esc(m.participants)+"<br>"+m.topics.length+" topik • "+acts.length+" tindak lanjut ("+acts.filter(function(a){return a.status!=="Selesai"}).length+' terbuka)</div>'
   +'<div class="row" style="margin-top:10px"><button class="btn sm" onclick="showMinute(\''+m.id+'\')">Buka</button><button class="btn ghost sm" onclick="openMinuteForm(\''+m.id+'\')">Edit</button>'
-  +'<button class="btn soft sm" onclick="openPreview(\'minute\',\''+m.id+'\')">Pratinjau</button><button class="btn soft sm" onclick="exportMinuteWord(\''+m.id+'\')">Word</button><button class="btn soft sm" onclick="exportMinutePDF(\''+m.id+'\')">PDF</button>'
+  +'<button class="btn soft sm" onclick="openPreview(\'minute\',\''+m.id+'\')">Pratinjau</button><button class="btn soft sm" onclick="exportMinuteWord(\''+m.id+'\')">Word</button><button class="btn soft sm" onclick="exportMinutePDF(\''+m.id+'\')">PDF</button><button class="btn gold sm" onclick="mintaPPTNotulensi(\''+m.id+'\')">📊 Minta PPT ke Nagisa</button>'
   +'<button class="btn ghost sm" onclick="toggleArchive(\'minutes\',\''+m.id+'\')">Arsipkan</button>'
   +'<button class="btn danger sm" onclick="delMinute(\''+m.id+'\')">Hapus</button></div></div>';
  }).join("");
@@ -612,7 +612,7 @@ function minuteDetail(m){
  +'<dl class="kv"><dt>Tanggal</dt><dd>'+fmtDate(m.date)+'</dd><dt>Tempat</dt><dd>'+esc(m.place)+'</dd><dt>Peserta</dt><dd>'+esc(m.participants)+'</dd><dt>Agenda</dt><dd>'+esc(m.agenda)+"</dd></dl>"
  +m.topics.map(function(t,i){return '<div class="topic"><h5>'+(i+1)+". "+esc(t.title)+'</h5><p><b>Pembahasan:</b> '+esc(t.discuss)+'</p><p><b>Keputusan:</b> '+esc(t.decision)+"</p></div>"}).join("")
  +'<div class="row" style="margin-top:14px"><button class="btn" onclick="openActionForm(null,\''+m.id+'\')">+ Tindak Lanjut dari Notulensi Ini</button>'
- +'<button class="btn soft" onclick="openPreview(\'minute\',\''+m.id+'\')">Pratinjau Laporan</button><button class="btn soft" onclick="exportMinuteWord(\''+m.id+'\')">Ekspor Word</button><button class="btn soft" onclick="exportMinutePDF(\''+m.id+'\')">Ekspor PDF</button>'
+ +'<button class="btn soft" onclick="openPreview(\'minute\',\''+m.id+'\')">Pratinjau Laporan</button><button class="btn soft" onclick="exportMinuteWord(\''+m.id+'\')">Ekspor Word</button><button class="btn soft" onclick="exportMinutePDF(\''+m.id+'\')">Ekspor PDF</button><button class="btn gold" onclick="mintaPPTNotulensi(\''+m.id+'\')">📊 Minta PPT ke Nagisa</button>'
  +'<button class="btn ghost" onclick="openMinuteForm(\''+m.id+'\')">Edit Notulensi</button></div></div>'
  +'<div class="card"><h3>Tindak lanjut terkait ('+acts.length+')</h3><p class="sub">PIC, target, status, dan foto bukti penyelesaian.</p>'
  +(acts.length?acts.map(actionItem).join(""):'<div class="empty"><b>Belum ada tindak lanjut</b>Tambahkan dari tombol di atas.</div>')+"</div>";
@@ -652,8 +652,8 @@ function vArsip(){
 function vEkspor(){
  return head("Ekspor","Hasilkan dokumen siap kirim dan paket arsip lengkap.")
  +'<div class="grid2">'
- +'<div class="card"><h3>Notulensi &amp; Tindak Lanjut</h3><p class="sub">Laporan rekap format Desain A — Formal Kop Hijau: kop hijau sawit aksen emas, angka kunci, keputusan, tindak lanjut, tanda tangan, dan lampiran foto berketerangan.</p><div class="row">'
- +'<button class="btn" onclick="openPreview(\'all\')">Pratinjau Laporan</button><button class="btn soft" onclick="exportAllPDF()">Unduh PDF</button><button class="btn soft" onclick="exportAllWord()">Unduh Word</button></div></div>'
+ +'<div class="card"><h3>Notulensi &amp; Tindak Lanjut</h3><p class="sub">Laporan rekap format Desain A — Formal Kop Hijau: kop hijau sawit aksen emas, angka kunci, keputusan, tindak lanjut, tanda tangan, dan lampiran foto berketerangan.</p>'
+ +pptPilihanHTML()+'<div class="row"><button class="btn" onclick="openPreview(\'all\')">Pratinjau Laporan</button><button class="btn soft" onclick="exportAllPDF()">Unduh PDF</button><button class="btn soft" onclick="exportAllWord()">Unduh Word</button><button class="btn gold" onclick="mintaPPTDariEkspor()">📊 Minta PPT ke Nagisa</button></div></div>'
  +'<div class="card"><h3>Paket ZIP Lengkap</h3><p class="sub">Berisi laporan Desain A (PDF &amp; Word), backup JSON, daftar dokumen CSV, tindak lanjut CSV, dan README.</p><div class="row">'
  +'<button class="btn" onclick="exportZip()">Unduh Paket ZIP</button></div></div>'
  +'<div class="card"><h3>Rekap CSV</h3><p class="sub">Untuk dibuka di Excel: daftar dokumen dan tindak lanjut.</p><div class="row">'
@@ -1036,6 +1036,7 @@ function openPreview(kind,id){
   +'<h3>Pratinjau Laporan</h3><div class="row">'
   +'<button class="btn sm" onclick="exportPreviewPDF()">Unduh PDF</button>'
   +'<button class="btn soft sm" onclick="exportPreviewWord()">Unduh Word</button>'
+  +'<button class="btn gold sm" onclick="mintaPPTPratinjau()">📊 Minta PPT ke Nagisa</button>'
   +'<button class="btn ghost sm" onclick="closeModal()">✕ Tutup</button></div></div>'
   +renderReportHTML(r));
  $("#sheet").classList.add("wide");document.body.classList.add("rpt-open");
@@ -1043,6 +1044,108 @@ function openPreview(kind,id){
 }
 function exportPreviewPDF(){if(previewTarget.kind==="minute")exportMinutePDF(previewTarget.id);else exportAllPDF()}
 function exportPreviewWord(){if(previewTarget.kind==="minute")exportMinuteWord(previewTarget.id);else exportAllWord()}
+/* ===== Minta PPT ke Nagisa =====
+   Membuat SATU paket JSON dari laporan terpilih saja (satu notulensi,
+   atau rekap bila itu yang dipilih di halaman Ekspor / pratinjau rekap),
+   lalu dibagikan lewat menu berbagi perangkat; bila tidak bisa, file
+   diunduh untuk dikirim manual ke Nagisa. Tanpa server/URL baru. */
+var PPT_TEMPLATE_SLIDE=["Cover: judul rapat/dokumen · tanggal","Peserta & agenda","Pembahasan per topik","Keputusan yang disepakati","Tindak lanjut: PIC · target · status","Dokumen & lampiran terkait","Penutup & tanda tangan"];
+function pptActionData(a){
+ return {id:a.id,tindakLanjut:a.title,pic:a.pic,target:a.target,status:a.status,
+  prioritas:a.priority||"",catatan:a.note||"",dariNotulensi:minuteTitle(a.minuteId),
+  fotoBukti:safeImg(a.photo)?{nama:a.photoName||"",dataUrl:safeImg(a.photo)}:null};
+}
+function pptDocData(d){
+ var img=safeImg(d.fileData);
+ return {id:d.id,judul:d.title,kategori:d.cat,tanggal:d.date,periode:periodOf(d.date),
+  keterangan:d.desc||"",status:d.archived?"Arsip":"Aktif",
+  lampiran:(d.fileName||img)?{nama:d.fileName||"",dataUrl:img||null,
+   catatan:img?"":"File non-gambar: hanya nama file yang tersimpan di aplikasi, file aslinya ada di arsip pengguna."}:null};
+}
+function pptMinuteData(m){
+ var acts=state.actions.filter(function(a){return a.minuteId===m.id});
+ var topics=(m.topics||[]).map(function(t){return{judul:t.title||"",pembahasan:t.discuss||"",keputusan:t.decision||""}});
+ return {id:m.id,judul:m.title,tanggal:m.date,tempat:m.place||"",peserta:m.participants||"",
+  agenda:m.agenda||"",periode:periodOf(m.date),status:m.archived?"Arsip":"Aktif",
+  topik:topics,
+  keputusan:topics.filter(function(t){return t.keputusan.trim()}).map(function(t){return{topik:t.judul,keputusan:t.keputusan}}),
+  tindakLanjut:acts.map(pptActionData)};
+}
+function pptPaket(jenisLaporan,judul,periode,data){
+ return {paket:"minta-ppt-nagisa",versiPaket:1,sistem:"Dokumen dan Notulensi",
+  jenisLaporan:jenisLaporan,judul:judul,periode:periode,dibuatPada:new Date().toISOString(),
+  templateSlide:PPT_TEMPLATE_SLIDE.slice(),
+  instruksi:"Buatkan PPT yang bagus dari data laporan ini mengikuti templateSlide, upload ke Google Slides, kirim link Slides + file PPTX editable.",
+  data:data};
+}
+async function kirimPaketPPT(paket,namaFile,detailLog){
+ var teks=JSON.stringify(paket,null,2),file=null;
+ try{file=new File([teks],namaFile,{type:"application/json"})}catch(e){}
+ if(file&&navigator.canShare&&navigator.share){
+  try{
+   if(navigator.canShare({files:[file]})){
+    await navigator.share({files:[file],title:"Minta PPT ke Nagisa",
+     text:"Paket laporan \""+paket.judul+"\" untuk dibuatkan PPT di Google Slides."});
+    addLog("Ekspor","Minta PPT ke Nagisa",detailLog+" Paket dibagikan lewat menu berbagi perangkat.");
+    toast("Paket laporan dibagikan. Kirim ke Nagisa, nanti PPT-nya dibuatkan di Google Slides.");
+    return true;
+   }
+  }catch(e){/* berbagi gagal/dibatalkan: lanjut unduh file */}
+ }
+ download(namaFile,new Blob([teks],{type:"application/json"}));
+ addLog("Ekspor","Minta PPT ke Nagisa",detailLog+" Paket diunduh sebagai "+namaFile+".");
+ toast("Paket laporan dibuat. Kirim file ini ke Nagisa, nanti PPT-nya dibuatkan di Google Slides.");
+ return true;
+}
+function mintaPPTNotulensi(id){
+ var m=state.minutes.find(function(x){return x.id===id});
+ if(!m){toast("Notulensi tidak ditemukan. Paket PPT tidak dibuat.");return false}
+ var data={notulensi:pptMinuteData(m),dokumenTerkait:[],
+  catatanDokumen:"Dokumen di aplikasi ini tidak tertaut langsung ke satu notulensi; lampiran terkait notulensi ini adalah foto bukti tindak lanjut di dalam data notulensi."};
+ var paket=pptPaket("Notulensi Rapat",m.title||"Notulensi Rapat",periodOf(m.date),data);
+ return kirimPaketPPT(paket,
+  "MintaPPT_DokumenNotulensi_Notulensi-"+slugName(m.title||"rapat")+"_"+localTodayISO()+".json",
+  "Paket PPT notulensi \""+(m.title||"Notulensi Rapat")+"\" dibuat.");
+}
+function mintaPPTRekap(){
+ if(!state.minutes.length&&!state.docs.length&&!state.actions.length){
+  toast("Belum ada dokumen, notulensi, atau tindak lanjut. Paket PPT tidak dibuat.");return false;
+ }
+ var dates=state.minutes.concat(state.docs).map(function(x){return x.date}).filter(Boolean).sort();
+ var periode=dates.length?(periodOf(dates[0])===periodOf(dates[dates.length-1])
+   ?periodOf(dates[0]):periodOf(dates[0])+" – "+periodOf(dates[dates.length-1])):"Tanpa periode";
+ var done=state.actions.filter(function(a){return a.status==="Selesai"}).length;
+ var data={
+  ringkasan:{jumlahNotulensi:state.minutes.length,jumlahDokumen:state.docs.length,
+   jumlahTindakLanjut:state.actions.length,tindakLanjutSelesai:done,
+   tindakLanjutTerbuka:state.actions.length-done,lewatTarget:overdue().length},
+  notulensi:state.minutes.slice().sort(function(a,b){return a.date<b.date?1:-1}).map(pptMinuteData),
+  tindakLanjut:state.actions.map(pptActionData),
+  dokumen:state.docs.slice().sort(function(a,b){return a.date<b.date?1:-1}).map(pptDocData)};
+ var paket=pptPaket("Rekap Dokumen dan Notulensi","Rekap Dokumen dan Notulensi",periode,data);
+ return kirimPaketPPT(paket,
+  "MintaPPT_DokumenNotulensi_Rekap_"+localTodayISO()+".json",
+  "Paket PPT rekap dokumen dan notulensi ("+state.minutes.length+" notulensi, "
+  +state.docs.length+" dokumen, "+state.actions.length+" tindak lanjut) dibuat.");
+}
+function pptPilihanHTML(){
+ return '<label class="f" for="pptPilihan">Pilih laporan untuk PPT</label>'
+  +'<select class="t" id="pptPilihan" style="margin-bottom:12px">'
+  +'<option value="">Rekap semua dokumen &amp; notulensi</option>'
+  +state.minutes.slice().sort(function(a,b){return a.date<b.date?1:-1}).map(function(m){
+    return '<option value="'+esc(m.id)+'">Notulensi: '+esc(m.title)+" ("+fmtDate(m.date)+")</option>"}).join("")
+  +"</select>";
+}
+function mintaPPTDariEkspor(){
+ var sel=$("#pptPilihan"),v=sel?sel.value:"";
+ if(v)return mintaPPTNotulensi(v);
+ return mintaPPTRekap();
+}
+function mintaPPTPratinjau(){
+ if(previewTarget.kind==="minute")return mintaPPTNotulensi(previewTarget.id);
+ return mintaPPTRekap();
+}
+
 
 /* ---------- Word (.doc) Desain A: tabel agar rapi di Microsoft Word ---------- */
 var PILL_COLORS={ok:["#e0f0e2","#175c2e"],warn:["#fdf0d3","#7a5605"],attn:["#fbe3dc","#8c3418"],info:["#e2ebf7","#274e7d"]};
