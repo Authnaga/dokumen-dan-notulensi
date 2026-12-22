@@ -191,7 +191,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
  <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
  <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC…" aria-label="Pencarian global"></div>
- <div class="ver"><span class="badge">v1.2.4</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
+ <div class="ver"><span class="badge">v1.2.6</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
 </div></header>
 
 <div class="layout">
@@ -206,7 +206,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
 
 <script>
 "use strict";
-var VERSION="1.2.5", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
+var VERSION="1.2.6", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -256,9 +256,195 @@ function save(){
   var u=currentUser();
   if(u&&!canEditUser(u)){toast("Hak akses Anda lihat saja — perubahan tidak disimpan. Minta admin utama mengubah hak akses bila perlu mengedit.");return false}
  }
- try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch(e){toast("Penyimpanan penuh — hapus lampiran besar atau backup lalu reset.");return false}
+ return tulisStateKeLocal();
+}
+/* Isi berkas (fileData/photo) tidak ditulis ke localStorage bila sudah
+   aman di gudang berkas IndexedDB; blob/object URL/penanda internal
+   tidak pernah ditulis. Bila migrasi ke IndexedDB gagal, dataURL lama
+   tetap di localStorage supaya tidak hilang dan dicoba lagi nanti. */
+function stripBerkasReplacer(k,v){
+ if(k==="fileBlob"||k==="fileUrl"||k==="photoBlob"||k==="photoUrl"||k==="_berkasDiIDB"||k==="_fotoDiIDB")return undefined;
+ if(k==="fileData")return this._berkasDiIDB?undefined:v;
+ if(k==="photo")return this._fotoDiIDB?undefined:v;
+ return v;
+}
+function tulisStateKeLocal(){
+ try{localStorage.setItem(KEY,JSON.stringify(state,stripBerkasReplacer));return true}catch(e){toast("Penyimpanan penuh — hapus lampiran besar atau backup lalu reset.");return false}
 }
 save();
+
+/* ================== GUDANG BERKAS (IndexedDB) ==================
+   Lampiran dokumen + foto bukti tindak lanjut disimpan di gudang
+   berkas browser (IndexedDB) di perangkat ini, terpisah dari data
+   di localStorage yang kuotanya kecil. Tetap lokal, tidak dikirim
+   ke mana pun. Data bersama tim: kunci per entitas, bukan per akun.
+   db "dokumen-notulensi-lampiran", store "lampiran",
+   kunci "dokumen|<idDokumen>" / "tindak|<idTindakLanjut>",
+   nilai {blob,nama,tipe}. localStorage hanya menyimpan metadata
+   (nama/tipe/ukuran berkas). */
+var MAKS_LAMPIRAN_DOKUMEN=100*1024*1024;
+var idbBerkasPromise=null,berkasSiapPromise=null;
+function bukaIDBBerkas(){
+ if(idbBerkasPromise)return idbBerkasPromise;
+ idbBerkasPromise=new Promise(function(resolve,reject){
+  if(!window.indexedDB){reject(new Error("IndexedDB tidak tersedia"));return}
+  var req=indexedDB.open("dokumen-notulensi-lampiran",1);
+  req.onupgradeneeded=function(){req.result.createObjectStore("lampiran")};
+  req.onsuccess=function(){resolve(req.result)};
+  req.onerror=function(){reject(req.error)};
+ });
+ return idbBerkasPromise;
+}
+function idbBerkas(op,kunci,nilai){
+ return bukaIDBBerkas().then(function(db){
+  return new Promise(function(resolve,reject){
+   var tx=db.transaction("lampiran",op==="get"||op==="keys"?"readonly":"readwrite");
+   var store=tx.objectStore("lampiran");
+   var req=op==="put"?store.put(nilai,kunci):op==="delete"?store.delete(kunci)
+          :op==="clear"?store.clear():op==="keys"?store.getAllKeys():store.get(kunci);
+   req.onsuccess=function(){resolve(req.result)};
+   req.onerror=function(){reject(req.error)};
+  });
+ });
+}
+function kunciBerkasDoc(id){return "dokumen|"+id}
+function kunciBerkasAction(id){return "tindak|"+id}
+function safeDataUrl(v){return (typeof v==="string"&&/^data:[^;,]+;base64,[A-Za-z0-9+/=]+$/.test(v))?v:""}
+function dataUrlKeBlob(dataUrl){
+ var bagian=String(dataUrl).split(",");
+ var tipe=(bagian[0].match(/data:([^;]+)/)||[])[1]||"application/octet-stream";
+ var bin=atob(bagian[1]||""),bytes=new Uint8Array(bin.length);
+ for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+ return new Blob([bytes],{type:tipe});
+}
+function blobKeDataUrl(blob){
+ return new Promise(function(resolve,reject){
+  var r=new FileReader();
+  r.onload=function(){resolve(String(r.result||""))};
+  r.onerror=function(){reject(r.error)};
+  r.readAsDataURL(blob);
+ });
+}
+function tipeDariNama(nama){
+ var ext=String(nama||"").split(".").pop().toLowerCase();
+ return {png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",
+  pdf:"application/pdf",doc:"application/msword",
+  docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls:"application/vnd.ms-excel",
+  xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}[ext]||"application/octet-stream";
+}
+function berkasGambar(tipe,nama){return String(tipe||"").indexOf("image/")===0||/^image\//.test(tipeDariNama(nama))}
+function fmtUkuranBerkas(n){
+ n=+n||0;if(!n)return"";
+ if(n<1024)return n+" B";
+ if(n<1024*1024)return (Math.round(n/102.4)/10).toString().replace(".",",")+" KB";
+ return (Math.round(n/104857.6)/10).toString().replace(".",",")+" MB";
+}
+/* Pasang blob ke entitas di memori: object URL untuk tampil/unduh,
+   dataURL gambar kecil (<2,5 MB, seperti batas lama) untuk laporan.
+   Gambar besar tidak dijadikan dataURL sampai ekspor membutuhkannya
+   (siapkanDataUrlBerkas), supaya memori tidak meledak. */
+function pasangBerkasDoc(d,blob,nama,tipe){
+ if(d.fileUrl)try{URL.revokeObjectURL(d.fileUrl)}catch(e){}
+ d.fileBlob=blob||null;
+ d.fileUrl=blob?URL.createObjectURL(blob):"";
+ d.fileName=nama||d.fileName||"";
+ d.fileTipe=tipe||(blob?blob.type:"")||d.fileTipe||"";
+ d.fileUkuran=blob?blob.size:(d.fileUkuran||0);
+ d._berkasDiIDB=!!blob;
+ if(blob&&berkasGambar(d.fileTipe,d.fileName)&&blob.size<2500000&&!safeImg(d.fileData)){
+  return blobKeDataUrl(blob).then(function(u){d.fileData=safeImg(u)}).catch(function(){});
+ }
+ if(blob&&!berkasGambar(d.fileTipe,d.fileName))d.fileData="";
+ return Promise.resolve();
+}
+function pasangFotoAction(a,blob,nama,tipe){
+ if(a.photoUrl)try{URL.revokeObjectURL(a.photoUrl)}catch(e){}
+ a.photoBlob=blob||null;
+ a.photoUrl=blob?URL.createObjectURL(blob):"";
+ a.photoName=nama||a.photoName||"";
+ a.photoTipe=tipe||(blob?blob.type:"")||a.photoTipe||"";
+ a.photoUkuran=blob?blob.size:(a.photoUkuran||0);
+ a._fotoDiIDB=!!blob;
+ if(blob&&!safeImg(a.photo)){
+  return blobKeDataUrl(blob).then(function(u){a.photo=safeImg(u)}).catch(function(){});
+ }
+ return Promise.resolve();
+}
+function srcLampiranDoc(d){
+ if(safeImg(d.fileData))return safeImg(d.fileData);
+ if(d.fileUrl&&berkasGambar(d.fileTipe,d.fileName))return d.fileUrl;
+ return "";
+}
+function srcFotoAction(a){return safeImg(a.photo)||a.photoUrl||""}
+/* Migrasi berkas lama localStorage -> IndexedDB + muat dari gudang.
+   Idempoten: aman dipanggil saat aplikasi dimuat dan sesudah login. */
+function muatBerkas(){
+ if(berkasSiapPromise)return berkasSiapPromise;
+ state.docs.forEach(function(d){if(d.fileTipe==null)d.fileTipe="";if(d.fileUkuran==null)d.fileUkuran=0});
+ state.actions.forEach(function(a){if(a.photoTipe==null)a.photoTipe="";if(a.photoUkuran==null)a.photoUkuran=0});
+ var migrasi=[];
+ state.docs.forEach(function(d){
+  if(safeDataUrl(d.fileData)&&!d._berkasDiIDB){
+   var blob=dataUrlKeBlob(d.fileData),nama=d.fileName||"lampiran",tipe=blob.type||tipeDariNama(nama);
+   migrasi.push(idbBerkas("put",kunciBerkasDoc(d.id),{blob:blob,nama:nama,tipe:tipe})
+    .then(function(){return pasangBerkasDoc(d,blob,nama,tipe)})
+    .catch(function(){/* tetap di localStorage, dicoba lagi nanti */}));
+  }
+ });
+ state.actions.forEach(function(a){
+  if(safeImg(a.photo)&&!a._fotoDiIDB){
+   var blob=dataUrlKeBlob(a.photo),nama=a.photoName||"foto-bukti",tipe=blob.type||tipeDariNama(nama);
+   migrasi.push(idbBerkas("put",kunciBerkasAction(a.id),{blob:blob,nama:nama,tipe:tipe})
+    .then(function(){return pasangFotoAction(a,blob,nama,tipe)})
+    .catch(function(){}));
+  }
+ });
+ berkasSiapPromise=Promise.all(migrasi).then(function(){
+  if(migrasi.length)tulisStateKeLocal();
+  return idbBerkas("keys");
+ }).then(function(kunci){
+  return Promise.all((kunci||[]).map(function(k){
+   k=String(k);
+   var d=null,a=null;
+   if(k.indexOf("dokumen|")===0)d=state.docs.find(function(x){return kunciBerkasDoc(x.id)===k});
+   else if(k.indexOf("tindak|")===0)a=state.actions.find(function(x){return kunciBerkasAction(x.id)===k});
+   if(!d&&!a)return idbBerkas("delete",k).catch(function(){}); /* berkas yatim dibersihkan */
+   if((d&&d.fileBlob)||(a&&a.photoBlob))return null;
+   return idbBerkas("get",k).then(function(v){
+    if(!v||!v.blob)return null;
+    if(d)return pasangBerkasDoc(d,v.blob,v.nama,v.tipe);
+    return pasangFotoAction(a,v.blob,v.nama,v.tipe);
+   }).catch(function(){});
+  }));
+ }).then(function(){
+  if(typeof render==="function"&&typeof currentUser==="function"&&currentUser())render();
+ }).catch(function(){});
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
+ return berkasSiapPromise;
+}
+/* Sebelum ekspor yang butuh dataURL (Word/PDF/PPT/backup): jadikan
+   semua berkas di gudang sebagai dataURL di memori. localStorage
+   tetap bersih karena save() menstrip-nya. */
+function siapkanDataUrlBerkas(){
+ return muatBerkas().then(function(){
+  var tugas=[];
+  state.docs.forEach(function(d){
+   if(d.fileBlob&&!safeDataUrl(d.fileData)){
+    tugas.push(blobKeDataUrl(d.fileBlob).then(function(u){d.fileData=safeDataUrl(u)}).catch(function(){}));
+   }
+  });
+  state.actions.forEach(function(a){
+   if(a.photoBlob&&!safeImg(a.photo)){
+    tugas.push(blobKeDataUrl(a.photoBlob).then(function(u){a.photo=safeImg(u)}).catch(function(){}));
+   }
+  });
+  return Promise.all(tugas);
+ });
+}
+function hapusBerkasDoc(id){return idbBerkas("delete",kunciBerkasDoc(id)).catch(function(){})}
+function hapusFotoAction(id){return idbBerkas("delete",kunciBerkasAction(id)).catch(function(){})}
+function hapusSemuaBerkas(){return idbBerkas("clear").catch(function(){})}
 
 
 /* ================== LOGIN LOKAL & LOG AKTIVITAS ==================
@@ -406,6 +592,7 @@ function doLogin(){
  saveAuth();loginError="";loginShowPw=false;
  addLog("Login","Login berhasil",u.nama+" ("+u.jabatan+", "+hakLabel(u)+") masuk dari "+perangkatRingkas()+". Data bersama tim.",{user:u});
  view="dashboard";detailMinute=null;render();window.scrollTo(0,0);
+ muatBerkas();
  toast("Selamat datang, "+u.nama+".");
 }
 function togglePw(){var p=$("#loginPass");loginShowPw=!loginShowPw;if(p)p.type=loginShowPw?"text":"password";
@@ -681,7 +868,7 @@ function vDashboard(){
 function actionItem(a){
  return '<div class="item"><div class="row" style="justify-content:space-between;align-items:flex-start"><h4 style="flex:1;min-width:180px">'+esc(a.title)+"</h4>"+statusChip(a)+"</div>"
  +'<div class="meta">PIC: <b>'+esc(a.pic)+"</b> • Target "+fmtDate(a.target)+" • Prioritas "+esc(a.priority)+"<br>Dari: "+esc(minuteTitle(a.minuteId))+(a.note?"<br>"+esc(a.note):"")+"</div>"
- +(safeImg(a.photo)?'<img class="thumb" src="'+safeImg(a.photo)+'" alt="Foto bukti tindak lanjut">':"")
+ +(srcFotoAction(a)?'<img class="thumb" src="'+srcFotoAction(a)+'" alt="Foto bukti tindak lanjut">':"")
  +'<div class="row" style="margin-top:10px">'
  +(a.status!=="Selesai"?'<button class="btn sm" onclick="setActionStatus(\''+a.id+'\',\'Selesai\')">✓ Tandai Selesai</button>':"")
  +(a.status==="Belum"?'<button class="btn soft sm" onclick="setActionStatus(\''+a.id+'\',\'Diproses\')">Mulai Diproses</button>':"")
@@ -701,9 +888,11 @@ function docList(list){
  if(!list.length)return '<div class="empty"><b>Tidak ada dokumen</b>Tambah dokumen atau ubah kata pencarian.</div>';
  return list.slice().sort(function(a,b){return a.date<b.date?1:-1}).map(function(d){
   return '<div class="item"><div class="row" style="justify-content:space-between;align-items:flex-start"><h4 style="flex:1;min-width:180px">'+esc(d.title)+'</h4><span class="chip">'+esc(d.cat)+"</span></div>"
-  +'<div class="meta">'+fmtDate(d.date)+" • Periode "+periodOf(d.date)+(d.fileName?"<br>Lampiran: <b>"+esc(d.fileName)+"</b>":"")+(d.desc?"<br>"+esc(d.desc):"")+"</div>"
-  +(safeImg(d.fileData)?'<img class="thumb" src="'+safeImg(d.fileData)+'" alt="Lampiran '+esc(d.title)+'">':"")
-  +'<div class="row" style="margin-top:10px"><button class="btn ghost sm" onclick="openDocForm(\''+d.id+'\')">Edit</button>'
+  +'<div class="meta">'+fmtDate(d.date)+" • Periode "+periodOf(d.date)  +(d.fileName?"<br>Lampiran: <b>"+esc(d.fileName)+"</b>"+(d.fileUkuran?" ("+fmtUkuranBerkas(d.fileUkuran)+")":""):"")+(d.desc?"<br>"+esc(d.desc):"")+"</div>"
+  +(srcLampiranDoc(d)?'<img class="thumb" src="'+srcLampiranDoc(d)+'" alt="Lampiran '+esc(d.title)+'">':"")
+  +'<div class="row" style="margin-top:10px">'
+  +(d.fileUrl?'<a class="btn soft sm" href="'+d.fileUrl+'" download="'+esc(d.fileName||"lampiran")+'">Unduh Lampiran</a>':"")
+  +'<button class="btn ghost sm" onclick="openDocForm(\''+d.id+'\')">Edit</button>'
   +'<button class="btn soft sm" onclick="toggleArchive(\'docs\',\''+d.id+'\')">Arsipkan</button>'
   +'<button class="btn danger sm" onclick="delDoc(\''+d.id+'\')">Hapus</button></div></div>';
  }).join("");
@@ -774,7 +963,7 @@ function vEkspor(){
  +'<div class="grid2">'
  +'<div class="card"><h3>Notulensi &amp; Tindak Lanjut</h3><p class="sub">Laporan rekap format Desain A — Formal Kop Hijau: kop hijau sawit aksen emas, angka kunci, keputusan, tindak lanjut, tanda tangan, dan lampiran foto berketerangan.</p>'
  +pptPilihanHTML()+'<div class="row"><button class="btn" onclick="openPreview(\'all\')">Pratinjau Laporan</button><button class="btn soft" onclick="exportAllPDF()">Unduh PDF</button><button class="btn soft" onclick="exportAllWord()">Unduh Word</button><button class="btn gold" onclick="mintaPPTDariEkspor()">📊 Minta PPT ke Nagisa</button></div></div>'
- +'<div class="card"><h3>Paket ZIP Lengkap</h3><p class="sub">Berisi laporan Desain A (PDF &amp; Word), backup JSON, daftar dokumen CSV, tindak lanjut CSV, dan README.</p><div class="row">'
+ +'<div class="card"><h3>Paket ZIP Lengkap</h3><p class="sub">Berisi laporan Desain A (PDF &amp; Word), backup JSON, daftar dokumen CSV, tindak lanjut CSV, README, dan folder lampiran berisi berkas asli.</p><div class="row">'
  +'<button class="btn" onclick="exportZip()">Unduh Paket ZIP</button></div></div>'
  +'<div class="card"><h3>Rekap CSV</h3><p class="sub">Untuk dibuka di Excel: daftar dokumen dan tindak lanjut.</p><div class="row">'
  +'<button class="btn soft" onclick="downloadCSV(\'dokumen\')">Dokumen CSV</button><button class="btn soft" onclick="downloadCSV(\'tindak\')">Tindak Lanjut CSV</button></div></div>'
@@ -801,7 +990,7 @@ function vLainnya(){
  +(canAdmin()?'<button class="btn soft" onclick="goView(\'kelolaPengguna\')">Kelola Pengguna</button>':"")
  +'<button class="btn danger" onclick="doLogout()">Keluar</button></div></div>' 
  +'<div class="grid2"><div>'
- +'<div class="card"><h3>Backup Terpadu</h3><p class="sub">Satu file JSON berisi dokumen, notulensi, tindak lanjut, dan checklist, lengkap dengan checksum untuk verifikasi saat impor.'+(state.meta.lastBackup?"<br>Backup terakhir: <b>"+esc(state.meta.lastBackup)+"</b>":"")+'</p><div class="row">'
+ +'<div class="card"><h3>Backup Terpadu</h3><p class="sub">Satu file JSON berisi dokumen, notulensi, tindak lanjut, checklist, dan lampiran/foto dari gudang berkas, lengkap dengan checksum untuk verifikasi saat impor.'+(state.meta.lastBackup?"<br>Backup terakhir: <b>"+esc(state.meta.lastBackup)+"</b>":"")+'</p><div class="row">'
  +'<button class="btn" onclick="exportBackup()">Unduh Backup JSON</button>'
  +(canEdit()?'<button class="btn soft" onclick="document.getElementById(\'importFile\').click()">Impor / Pulihkan</button>':'<span class="meta">Impor/pulihkan hanya untuk hak bisa edit.</span>')
  +'</div>'
@@ -853,15 +1042,23 @@ function openModal(html){var sh=$("#sheet");sh.classList.remove("wide");document
 function closeModal(){$("#modal").classList.remove("open");$("#sheet").classList.remove("wide");document.body.classList.remove("rpt-open")}
 $("#modal").addEventListener("click",function(e){if(e.target.id==="modal")closeModal()});
 function formHead(t){return '<div class="row" style="justify-content:space-between"><h3>'+t+'</h3><button class="btn ghost sm" onclick="closeModal()">✕ Tutup</button></div>'}
-function readFile(input,cb){
+/* Lampiran dokumen: berkas asli disimpan di gudang berkas, maks 100 MB.
+   Foto bukti tindak lanjut: tetap seperti sebelumnya — hanya gambar
+   di bawah 2,5 MB yang tersimpan (tanpa kompresi tambahan). */
+function readDocFile(input,cb){
  var f=input.files&&input.files[0];if(!f){cb(null);return}
- if(f.type.indexOf("image/")===0&&f.size<2500000){var r=new FileReader();r.onload=function(){cb({name:f.name,data:r.result})};r.readAsDataURL(f)}
- else cb({name:f.name,data:""});
+ if(f.size>MAKS_LAMPIRAN_DOKUMEN){toast("Lampiran terlalu besar, maks 100 MB. Pilih berkas yang lebih kecil.");input.value="";cb(null);return}
+ cb({name:f.name,tipe:f.type||tipeDariNama(f.name),ukuran:f.size,blob:f});
+}
+function readActionFile(input,cb){
+ var f=input.files&&input.files[0];if(!f){cb(null);return}
+ if(f.type.indexOf("image/")===0&&f.size<2500000)cb({name:f.name,tipe:f.type,ukuran:f.size,blob:f});
+ else cb({name:f.name,tipe:f.type||"",ukuran:f.size,blob:null});
 }
 var pendingFile=null;
 function openDocForm(id){
  if(!requireEdit(id?"mengedit dokumen":"menambah dokumen"))return;
- var d=id?state.docs.find(function(x){return x.id===id}):{title:"",cat:"Surat",date:today(),desc:"",fileName:"",fileData:""};
+ var d=id?state.docs.find(function(x){return x.id===id}):{title:"",cat:"Surat",date:today(),desc:"",fileName:"",fileData:"",fileTipe:"",fileUkuran:0};
  pendingFile=null;
  openModal(formHead(id?"Edit Dokumen":"Tambah Dokumen")
  +'<label class="f">Judul dokumen *</label><input class="t" id="f_title" value="'+esc(d.title)+'" placeholder="cth. Surat Tugas Kunjungan">'
@@ -869,17 +1066,24 @@ function openDocForm(id){
  +'<div><label class="f">Tanggal</label><input class="t" type="date" id="f_date" value="'+d.date+'"></div></div>'
  +'<label class="f">Keterangan</label><textarea class="t" id="f_desc" placeholder="Isi ringkas dokumen…">'+esc(d.desc)+"</textarea>"
  +'<label class="f">Lampiran foto/file</label><input class="t" type="file" id="f_file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx">'
- +(d.fileName?'<p class="meta">Lampiran saat ini: <b>'+esc(d.fileName)+"</b> — pilih file baru untuk mengganti.</p>":"")
- +'<p class="meta">Foto di bawah 2,5 MB tersimpan sebagai pratinjau. File lain tersimpan nama filenya; simpan file asli di folder arsip Anda.</p>'
+ +(d.fileName?'<p class="meta">Lampiran saat ini: <b>'+esc(d.fileName)+"</b>"+(d.fileUkuran?" ("+fmtUkuranBerkas(d.fileUkuran)+")":"")+" — pilih file baru untuk mengganti.</p>":"")
+ +'<p class="meta">Lampiran foto/file tersimpan asli di gudang berkas perangkat ini, maks 100 MB. Foto tampil sebagai pratinjau; file lain bisa diunduh kembali dari daftar dokumen.</p>'
  +'<div class="row" style="margin-top:16px"><button class="btn" onclick="saveDoc(\''+(id||"")+'\')">Simpan Dokumen</button><button class="btn ghost" onclick="closeModal()">Batal</button></div>');
- $("#f_file").addEventListener("change",function(){readFile(this,function(r){pendingFile=r;if(r)toast("Lampiran dipilih: "+r.name)})});
+ $("#f_file").addEventListener("change",function(){readDocFile(this,function(r){pendingFile=r;if(r)toast("Lampiran dipilih: "+r.name)})});
 }
-function saveDoc(id){
+async function saveDoc(id){
  if(!requireEdit(id?"mengedit dokumen":"menambah dokumen"))return;
  var title=$("#f_title").value.trim();if(!title){toast("Judul dokumen wajib diisi.");return}
  var data={title:title,cat:$("#f_cat").value,date:$("#f_date").value||today(),desc:$("#f_desc").value.trim()};
- if(id){var d=state.docs.find(function(x){return x.id===id});Object.assign(d,data);if(pendingFile){d.fileName=pendingFile.name;d.fileData=pendingFile.data}}
- else state.docs.unshift(Object.assign({id:uid("DOC"),fileName:pendingFile?pendingFile.name:"",fileData:pendingFile?pendingFile.data:"",archived:false},data));
+ var d=id?state.docs.find(function(x){return x.id===id}):null;
+ if(!d){d=Object.assign({id:uid("DOC"),fileName:"",fileData:"",fileTipe:"",fileUkuran:0,archived:false},data);state.docs.unshift(d)}
+ else Object.assign(d,data);
+ if(pendingFile&&pendingFile.blob){
+  try{await idbBerkas("put",kunciBerkasDoc(d.id),{blob:pendingFile.blob,nama:pendingFile.name,tipe:pendingFile.tipe})}
+  catch(e){toast("Lampiran gagal disimpan di gudang berkas perangkat. Coba berkas yang lebih kecil.");return}
+  d.fileData="";
+  await pasangBerkasDoc(d,pendingFile.blob,pendingFile.name,pendingFile.tipe);
+ }
  save();addLog("Data",id?"Dokumen diedit":"Dokumen ditambah","Dokumen \""+title+"\" ("+data.cat+") "+(id?"diperbarui.":"ditambahkan."));closeModal();view="dokumen";render();toast("Dokumen tersimpan.");
 }
 var topicCount=0;
@@ -918,7 +1122,7 @@ function saveMinute(id){
 }
 function openActionForm(id,minuteId){
  if(!requireEdit(id?"mengedit tindak lanjut":"menambah tindak lanjut"))return;
- var a=id?state.actions.find(function(x){return x.id===id}):{title:"",minuteId:minuteId||"",pic:"",target:today(),status:"Belum",priority:"Sedang",note:"",photo:"",photoName:""};
+ var a=id?state.actions.find(function(x){return x.id===id}):{title:"",minuteId:minuteId||"",pic:"",target:today(),status:"Belum",priority:"Sedang",note:"",photo:"",photoName:"",photoTipe:"",photoUkuran:0};
  pendingFile=null;
  var opts='<option value="">— Tanpa notulensi —</option>'+state.minutes.map(function(m){return '<option value="'+m.id+'" '+(a.minuteId===m.id?"selected":"")+">"+esc(m.title)+"</option>"}).join("");
  openModal(formHead(id?"Edit Tindak Lanjut":"Tambah Tindak Lanjut")
@@ -930,17 +1134,24 @@ function openActionForm(id,minuteId){
  +'<div><label class="f">Prioritas</label><select class="t" id="f_prio">'+["Tinggi","Sedang","Rendah"].map(function(s){return '<option '+(a.priority===s?"selected":"")+">"+s+"</option>"}).join("")+"</select></div></div>"
  +'<label class="f">Catatan</label><textarea class="t" id="f_note" placeholder="Catatan tindak lanjut…">'+esc(a.note)+"</textarea>"
  +'<label class="f">Foto bukti</label><input class="t" type="file" id="f_file" accept="image/*">'
- +(safeImg(a.photo)?'<img class="thumb" src="'+safeImg(a.photo)+'" alt="Foto bukti saat ini">':"")
+ +(srcFotoAction(a)?'<img class="thumb" src="'+srcFotoAction(a)+'" alt="Foto bukti saat ini">':"")
  +'<div class="row" style="margin-top:16px"><button class="btn" onclick="saveAction(\''+(id||"")+'\')">Simpan Tindak Lanjut</button><button class="btn ghost" onclick="closeModal()">Batal</button></div>');
- $("#f_file").addEventListener("change",function(){readFile(this,function(r){pendingFile=r;if(r)toast("Foto bukti dipilih: "+r.name)})});
+ $("#f_file").addEventListener("change",function(){readActionFile(this,function(r){pendingFile=r;if(r)toast("Foto bukti dipilih: "+r.name)})});
 }
-function saveAction(id){
+async function saveAction(id){
  if(!requireEdit(id?"mengedit tindak lanjut":"menambah tindak lanjut"))return;
  var title=$("#f_title").value.trim(),pic=$("#f_pic").value.trim(),target=$("#f_target").value;
  if(!title||!pic||!target){toast("Tindak lanjut, PIC, dan target wajib diisi.");return}
  var data={title:title,minuteId:$("#f_minute").value,pic:pic,target:target,status:$("#f_status").value,priority:$("#f_prio").value,note:$("#f_note").value.trim()};
- if(id){var a=state.actions.find(function(x){return x.id===id});Object.assign(a,data);if(pendingFile&&pendingFile.data){a.photo=pendingFile.data;a.photoName=pendingFile.name}}
- else state.actions.unshift(Object.assign({id:uid("TL"),photo:pendingFile?pendingFile.data:"",photoName:pendingFile?pendingFile.name:""},data));
+ var a=id?state.actions.find(function(x){return x.id===id}):null;
+ if(!a){a=Object.assign({id:uid("TL"),photo:"",photoName:pendingFile?pendingFile.name:"",photoTipe:"",photoUkuran:0},data);state.actions.unshift(a)}
+ else Object.assign(a,data);
+ if(pendingFile&&pendingFile.blob){
+  try{await idbBerkas("put",kunciBerkasAction(a.id),{blob:pendingFile.blob,nama:pendingFile.name,tipe:pendingFile.tipe})}
+  catch(e){toast("Foto bukti gagal disimpan di gudang berkas perangkat. Coba foto yang lebih kecil.");return}
+  a.photo="";
+  await pasangFotoAction(a,pendingFile.blob,pendingFile.name,pendingFile.tipe);
+ }
  save();addLog("Data",id?"Tindak lanjut diedit":"Tindak lanjut ditambah","Tindak lanjut \""+title+"\" (PIC "+pic+", target "+fmtDate(target)+") "+(id?"diperbarui.":"ditambahkan."));closeModal();render();toast("Tindak lanjut tersimpan.");
 }
 function showMinute(id){view="notulensi";detailMinute=id;render();window.scrollTo(0,0)}
@@ -950,12 +1161,12 @@ function confirmBox(title,body,btnLabel,fnName){
  openModal(formHead(title)+'<p style="line-height:1.65">'+body+'</p><div class="row" style="margin-top:16px"><button class="btn danger" onclick="'+fnName+'()">'+btnLabel+'</button><button class="btn ghost" onclick="closeModal()">Batal</button></div>');
 }
 var pendingDelete=null;
-function delDoc(id){if(!requireAdmin("menghapus dokumen"))return;pendingDelete=function(){if(!requireAdmin("menghapus dokumen"))return;var x=state.docs.find(function(y){return y.id===id});state.docs=state.docs.filter(function(y){return y.id!==id});save();addLog("Data","Dokumen dihapus","Dokumen \""+(x?x.title:id)+"\" dihapus.");closeModal();render();toast("Dokumen dihapus.")};confirmBox("Hapus Dokumen?","Dokumen ini akan dihapus dari perangkat. Tindakan ini tidak bisa dibatalkan.","Ya, Hapus","runPendingDelete")}
+function delDoc(id){if(!requireAdmin("menghapus dokumen"))return;pendingDelete=function(){if(!requireAdmin("menghapus dokumen"))return;var x=state.docs.find(function(y){return y.id===id});state.docs=state.docs.filter(function(y){return y.id!==id});save();hapusBerkasDoc(id);addLog("Data","Dokumen dihapus","Dokumen \""+(x?x.title:id)+"\" dihapus.");closeModal();render();toast("Dokumen dihapus.")};confirmBox("Hapus Dokumen?","Dokumen ini akan dihapus dari perangkat. Tindakan ini tidak bisa dibatalkan.","Ya, Hapus","runPendingDelete")}
 function delMinute(id){if(!requireAdmin("menghapus notulensi"))return;pendingDelete=function(){if(!requireAdmin("menghapus notulensi"))return;var xm=state.minutes.find(function(y){return y.id===id});state.minutes=state.minutes.filter(function(x){return x.id!==id});addLog("Data","Notulensi dihapus","Notulensi \""+(xm?xm.title:id)+"\" dihapus.");state.actions.forEach(function(a){if(a.minuteId===id)a.minuteId=""});detailMinute=null;save();closeModal();render();toast("Notulensi dihapus.")};confirmBox("Hapus Notulensi?","Notulensi dihapus. Tindak lanjut terkait tetap ada tanpa tautan notulensi.","Ya, Hapus","runPendingDelete")}
-function delAction(id){if(!requireAdmin("menghapus tindak lanjut"))return;pendingDelete=function(){if(!requireAdmin("menghapus tindak lanjut"))return;var x=state.actions.find(function(y){return y.id===id});state.actions=state.actions.filter(function(y){return y.id!==id});save();addLog("Data","Tindak lanjut dihapus","Tindak lanjut \""+(x?x.title:id)+"\" dihapus.");closeModal();render();toast("Tindak lanjut dihapus.")};confirmBox("Hapus Tindak Lanjut?","Item tindak lanjut ini akan dihapus dari perangkat.","Ya, Hapus","runPendingDelete")}
+function delAction(id){if(!requireAdmin("menghapus tindak lanjut"))return;pendingDelete=function(){if(!requireAdmin("menghapus tindak lanjut"))return;var x=state.actions.find(function(y){return y.id===id});state.actions=state.actions.filter(function(y){return y.id!==id});save();hapusFotoAction(id);addLog("Data","Tindak lanjut dihapus","Tindak lanjut \""+(x?x.title:id)+"\" dihapus.");closeModal();render();toast("Tindak lanjut dihapus.")};confirmBox("Hapus Tindak Lanjut?","Item tindak lanjut ini akan dihapus dari perangkat.","Ya, Hapus","runPendingDelete")}
 function runPendingDelete(){if(pendingDelete)pendingDelete();pendingDelete=null}
 function confirmReset(){if(!requireAdmin("mereset data"))return;confirmBox("Reset Kosongkan Semua?","Semua dokumen, notulensi, tindak lanjut, dan checklist di perangkat ini akan dihapus menjadi kosong. Akun login dan log aktivitas tetap ada. Unduh backup dulu bila masih diperlukan.","Ya, Reset Kosong","doReset")}
-function doReset(){if(!requireAdmin("mereset data"))return;state=emptyState();save();addLog("Sistem","Reset data","Semua dokumen, notulensi, tindak lanjut, dan checklist dikosongkan. Akun login dan log tetap ada.");closeModal();view="dashboard";render();toast("Data dikosongkan. Mulai dari nol.")}
+function doReset(){if(!requireAdmin("mereset data"))return;state.docs.forEach(function(d){if(d.fileUrl)try{URL.revokeObjectURL(d.fileUrl)}catch(e){}});state.actions.forEach(function(a){if(a.photoUrl)try{URL.revokeObjectURL(a.photoUrl)}catch(e){}});state=emptyState();save();hapusSemuaBerkas();addLog("Sistem","Reset data","Semua dokumen, notulensi, tindak lanjut, dan checklist dikosongkan. Akun login dan log tetap ada.");closeModal();view="dashboard";render();toast("Data dikosongkan. Mulai dari nol.")}
 function setCheck(k,s){if(!requireEdit("mengubah checklist uji"))return;state.checklist[k]=s;save();addLog("Sistem","Checklist uji diperbarui","Item checklist \""+k+"\" ditandai "+s+".");render()}
 function checkUpdate(){
  state.meta.lastCheck=new Date().toLocaleString("id-ID");if(canEdit())save();
@@ -997,8 +1208,8 @@ function minuteIdent(m){
   ["Periode",periodOf(m.date)],["Status",m.archived?"Arsip":"Aktif"]];
 }
 function minutePhotos(m){
- return state.actions.filter(function(a){return a.minuteId===m.id&&safeImg(a.photo)}).map(function(a,i){
-  return{src:safeImg(a.photo),
+ return state.actions.filter(function(a){return a.minuteId===m.id&&srcFotoAction(a)}).map(function(a,i){
+  return{src:srcFotoAction(a),
    title:"Foto "+(i+1)+" — Bukti tindak lanjut: "+a.title+".",
    text:"PIC "+a.pic+", target "+fmtDate(a.target)+", status "+a.status+"."+(a.note?" "+a.note:"")};
  });
@@ -1065,10 +1276,10 @@ function buildAllReport(){
    +state.minutes.filter(function(m){return m.archived}).length+" notulensi berada di arsip per periode.");
  sections.push({type:"list",heading:"Kesimpulan",items:kesimpulan});
  var photos=[];
- docs.forEach(function(d){if(safeImg(d.fileData))photos.push({src:safeImg(d.fileData),
+ docs.forEach(function(d){if(srcLampiranDoc(d))photos.push({src:srcLampiranDoc(d),
    title:"Foto "+(photos.length+1)+" — "+d.title+".",
    text:d.cat+", "+fmtDate(d.date)+"."+(d.desc?" "+d.desc:"")+(d.fileName?" Lampiran: "+d.fileName+".":"")})});
- state.actions.forEach(function(a){if(safeImg(a.photo))photos.push({src:safeImg(a.photo),
+ state.actions.forEach(function(a){if(srcFotoAction(a))photos.push({src:srcFotoAction(a),
    title:"Foto "+(photos.length+1)+" — Bukti tindak lanjut: "+a.title+".",
    text:"PIC "+a.pic+", target "+fmtDate(a.target)+", status "+a.status+"."+(a.note?" "+a.note:"")})});
  return{
@@ -1089,7 +1300,7 @@ function buildAllReport(){
   sign:[["Dibuat oleh,","( .............................. )","Nama jelas"],
         ["Mengetahui,","( .............................. )","Nama jelas"]],
   photos:photos,
-  lampiranNote:"Tidak ada foto lampiran gambar pada laporan ini. Lampiran file non-gambar tercatat pada daftar dokumen.",
+  lampiranNote:"Tidak ada foto lampiran gambar pada laporan ini. Lampiran file non-gambar tercatat pada daftar dokumen dan ikut paket ZIP.",
   foot:"Dokumen dan Notulensi · Rekap "+fmtDate(localTodayISO()),
   footCenter:"Rekap laporan"
  };
@@ -1161,7 +1372,8 @@ function renderReportHTML(r){
  return main+lamp;
 }
 var previewTarget={kind:"all",id:null};
-function openPreview(kind,id){
+async function openPreview(kind,id){
+ await muatBerkas();
  var r=reportFor(kind,id);if(!r){toast("Laporan tidak ditemukan.");return}
  previewTarget={kind:kind,id:id||null};
  openModal('<div class="row no-print" style="justify-content:space-between;margin-bottom:14px">'
@@ -1188,11 +1400,11 @@ function pptActionData(a){
   fotoBukti:safeImg(a.photo)?{nama:a.photoName||"",dataUrl:safeImg(a.photo)}:null};
 }
 function pptDocData(d){
- var img=safeImg(d.fileData);
+ var dataUrl=safeDataUrl(d.fileData);
  return {id:d.id,judul:d.title,kategori:d.cat,tanggal:d.date,periode:periodOf(d.date),
   keterangan:d.desc||"",status:d.archived?"Arsip":"Aktif",
-  lampiran:(d.fileName||img)?{nama:d.fileName||"",dataUrl:img||null,
-   catatan:img?"":"File non-gambar: hanya nama file yang tersimpan di aplikasi, file aslinya ada di arsip pengguna."}:null};
+  lampiran:(d.fileName||dataUrl)?{nama:d.fileName||"",tipe:d.fileTipe||"",ukuran:d.fileUkuran||0,dataUrl:dataUrl||null,
+   catatan:dataUrl?"":"Hanya nama file yang tersimpan di aplikasi (lampiran lama), file aslinya ada di arsip pengguna."}:null};
 }
 function pptMinuteData(m){
  var acts=state.actions.filter(function(a){return a.minuteId===m.id});
@@ -1229,7 +1441,8 @@ async function kirimPaketPPT(paket,namaFile,detailLog){
  toast("Paket laporan dibuat. Kirim file ini ke Nagisa, nanti PPT-nya dibuatkan di Google Slides.");
  return true;
 }
-function mintaPPTNotulensi(id){
+async function mintaPPTNotulensi(id){
+ await siapkanDataUrlBerkas();
  var m=state.minutes.find(function(x){return x.id===id});
  if(!m){toast("Notulensi tidak ditemukan. Paket PPT tidak dibuat.");return false}
  var data={notulensi:pptMinuteData(m),dokumenTerkait:[],
@@ -1239,7 +1452,8 @@ function mintaPPTNotulensi(id){
   "MintaPPT_DokumenNotulensi_Notulensi-"+slugName(m.title||"rapat")+"_"+localTodayISO()+".json",
   "Paket PPT notulensi \""+(m.title||"Notulensi Rapat")+"\" dibuat.");
 }
-function mintaPPTRekap(){
+async function mintaPPTRekap(){
+ await siapkanDataUrlBerkas();
  if(!state.minutes.length&&!state.docs.length&&!state.actions.length){
   toast("Belum ada dokumen, notulensi, atau tindak lanjut. Paket PPT tidak dibuat.");return false;
  }
@@ -1367,8 +1581,8 @@ function wordBlob(bodyHtml){
   +bodyHtml+"</body></html>"],{type:"application/msword"});
 }
 function slugName(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"notulensi"}
-function exportMinuteWord(id){var r=reportFor("minute",id);if(!r)return;download("notulensi-"+slugName(r.title)+".doc",wordBlob(renderReportWord(r)));addLog("Ekspor","Ekspor Word notulensi","Notulensi \""+r.title+"\" diunduh sebagai Word (Desain A).");toast("Word notulensi (Desain A) diunduh.")}
-function exportAllWord(){download("rekap-dokumen-notulensi.doc",wordBlob(renderReportWord(buildAllReport())));addLog("Ekspor","Ekspor Word rekap","Rekap dokumen dan notulensi diunduh sebagai Word (Desain A).");toast("Word rekap (Desain A) diunduh.")}
+async function exportMinuteWord(id){await siapkanDataUrlBerkas();var r=reportFor("minute",id);if(!r)return;download("notulensi-"+slugName(r.title)+".doc",wordBlob(renderReportWord(r)));addLog("Ekspor","Ekspor Word notulensi","Notulensi \""+r.title+"\" diunduh sebagai Word (Desain A).");toast("Word notulensi (Desain A) diunduh.")}
+async function exportAllWord(){await siapkanDataUrlBerkas();download("rekap-dokumen-notulensi.doc",wordBlob(renderReportWord(buildAllReport())));addLog("Ekspor","Ekspor Word rekap","Rekap dokumen dan notulensi diunduh sebagai Word (Desain A).");toast("Word rekap (Desain A) diunduh.")}
 
 /* ---------- PDF Desain A: kop hijau, serif, tabel berheader hijau ---------- */
 function base64Bytes(b64){
@@ -1773,11 +1987,13 @@ async function makeReportPDF(r){
  return new Blob(parts,{type:"application/pdf"});
 }
 async function exportMinutePDF(id){
+ await siapkanDataUrlBerkas();
  var r=reportFor("minute",id);if(!r)return;
  download("notulensi-"+slugName(r.title)+".pdf",await makeReportPDF(r));addLog("Ekspor","Ekspor PDF notulensi","Notulensi \""+r.title+"\" diunduh sebagai PDF (Desain A).");
  toast("PDF notulensi (Desain A) diunduh.");
 }
 async function exportAllPDF(){
+ await siapkanDataUrlBerkas();
  download("rekap-dokumen-notulensi.pdf",await makeReportPDF(buildAllReport()));addLog("Ekspor","Ekspor PDF rekap","Rekap dokumen dan notulensi diunduh sebagai PDF (Desain A).");
  toast("PDF rekap (Desain A) diunduh.");
 }
@@ -1819,26 +2035,35 @@ function makeZip(files){
  return new Blob(chunks.concat(central,[new Uint8Array(end.buffer)]),{type:"application/zip"});
 }
 function checksum(str){var h=0;for(var i=0;i<str.length;i++){h=(h*31+str.charCodeAt(i))>>>0}return h.toString(16)}
-function backupPayload(){
- var core=JSON.stringify({docs:state.docs,minutes:state.minutes,actions:state.actions,checklist:state.checklist});
+async function backupPayload(){
+ await siapkanDataUrlBerkas();
+ var docs=state.docs.map(function(d){return{id:d.id,title:d.title,cat:d.cat,date:d.date,desc:d.desc,fileName:d.fileName||"",fileData:safeDataUrl(d.fileData),fileTipe:d.fileTipe||"",fileUkuran:d.fileUkuran||0,archived:!!d.archived}});
+ var actions=state.actions.map(function(a){return{id:a.id,title:a.title,minuteId:a.minuteId,pic:a.pic,target:a.target,status:a.status,priority:a.priority,note:a.note,photo:safeImg(a.photo),photoName:a.photoName||"",photoTipe:a.photoTipe||"",photoUkuran:a.photoUkuran||0}});
+ var core=JSON.stringify({docs:docs,minutes:state.minutes,actions:actions,checklist:state.checklist});
  return {app:"dokumen-dan-notulensi",version:VERSION,exportedAt:new Date().toISOString(),checksum:checksum(core),data:JSON.parse(core)};
 }
-function exportBackup(){
- download("backup-dokumen-notulensi-"+today()+".json",new Blob([JSON.stringify(backupPayload(),null,2)],{type:"application/json"}));
+async function exportBackup(){
+ download("backup-dokumen-notulensi-"+today()+".json",new Blob([JSON.stringify(await backupPayload(),null,2)],{type:"application/json"}));
  state.meta.lastBackup=new Date().toLocaleString("id-ID");if(canEdit())save();addLog("Backup","Backup diunduh","Backup terpadu JSON ("+state.docs.length+" dokumen, "+state.minutes.length+" notulensi, "+state.actions.length+" tindak lanjut) diunduh.");render();toast("Backup terpadu diunduh.");
 }
 async function buildZipFiles(){
+ await siapkanDataUrlBerkas();
  var report=buildAllReport();
  var pdfBlob=await makeReportPDF(report);
  var pdfBytes=new Uint8Array(await pdfBlob.arrayBuffer());
- return [
-  {name:"README.txt",data:"Paket Dokumen dan Notulensi v"+VERSION+" — Laporan Desain A (Formal Kop Hijau)\nDiunduh "+new Date().toLocaleString("id-ID")+"\n\nIsi:\n- laporan-dokumen-notulensi.pdf : rekap laporan Desain A siap kirim/cetak\n- laporan-dokumen-notulensi.doc : rekap laporan Desain A format Word\n- backup.json : backup terpadu (impor kembali di menu Lainnya)\n- daftar-dokumen.csv\n- tindak-lanjut.csv\n"},
+ var files=[
+  {name:"README.txt",data:"Paket Dokumen dan Notulensi v"+VERSION+" — Laporan Desain A (Formal Kop Hijau)\nDiunduh "+new Date().toLocaleString("id-ID")+"\n\nIsi:\n- laporan-dokumen-notulensi.pdf : rekap laporan Desain A siap kirim/cetak\n- laporan-dokumen-notulensi.doc : rekap laporan Desain A format Word\n- backup.json : backup terpadu termasuk lampiran/foto (impor kembali di menu Lainnya)\n- daftar-dokumen.csv\n- tindak-lanjut.csv\n- lampiran/ : berkas lampiran dokumen dan foto bukti asli (bila ada)\n"},
   {name:"laporan-dokumen-notulensi.pdf",data:pdfBytes},
   {name:"laporan-dokumen-notulensi.doc",data:"<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><style>@page{size:A4;margin:16mm 15mm}body{font-family:Calibri,Arial,sans-serif;color:#1c2419}</style></head><body>"+renderReportWord(report)+"</body></html>"},
-  {name:"backup.json",data:JSON.stringify(backupPayload(),null,2)},
+  {name:"backup.json",data:JSON.stringify(await backupPayload(),null,2)},
   {name:"daftar-dokumen.csv",data:"\ufeff"+docsCSV()},
   {name:"tindak-lanjut.csv",data:"\ufeff"+actionsCSV()}
  ];
+ for(var i=0;i<state.docs.length;i++){var d=state.docs[i];
+  if(d.fileBlob)files.push({name:"lampiran/"+d.id+"-"+(d.fileName||"lampiran"),data:new Uint8Array(await d.fileBlob.arrayBuffer())});}
+ for(var j=0;j<state.actions.length;j++){var a=state.actions[j];
+  if(a.photoBlob)files.push({name:"lampiran/foto-bukti-"+a.id+"-"+(a.photoName||"foto-bukti.jpg"),data:new Uint8Array(await a.photoBlob.arrayBuffer())});}
+ return files;
 }
 async function exportZip(){
  download("paket-dokumen-notulensi-"+today()+".zip",makeZip(await buildZipFiles()));addLog("Ekspor","Ekspor paket ZIP","Paket ZIP lengkap (laporan Desain A, backup, CSV) diunduh.");
@@ -1868,22 +2093,45 @@ function sanitizeImport(data){
  var idMap={};
  function cleanId(id,prefix){ if(typeof id==="string"&&/^[A-Za-z0-9-]{1,60}$/.test(id))return id; var n=uid(prefix); idMap[id]=n; return n; }
  function str(v){return typeof v==="string"?v:""}
- var docs=(Array.isArray(data.docs)?data.docs:[]).map(function(d){return{id:cleanId(d.id,"DOC"),title:str(d.title),cat:str(d.cat)||"Lainnya",date:/^\d{4}-\d{2}-\d{2}$/.test(d.date)?d.date:today(),desc:str(d.desc),fileName:str(d.fileName),fileData:safeImg(d.fileData),archived:!!d.archived}});
+ var docs=(Array.isArray(data.docs)?data.docs:[]).map(function(d){return{id:cleanId(d.id,"DOC"),title:str(d.title),cat:str(d.cat)||"Lainnya",date:/^\d{4}-\d{2}-\d{2}$/.test(d.date)?d.date:today(),desc:str(d.desc),fileName:str(d.fileName),fileData:safeDataUrl(d.fileData),fileTipe:str(d.fileTipe),fileUkuran:+d.fileUkuran||0,archived:!!d.archived}});
  var minutes=(Array.isArray(data.minutes)?data.minutes:[]).map(function(m){return{id:cleanId(m.id,"NOT"),title:str(m.title),date:/^\d{4}-\d{2}-\d{2}$/.test(m.date)?m.date:today(),place:str(m.place),participants:str(m.participants),agenda:str(m.agenda),archived:!!m.archived,topics:(Array.isArray(m.topics)?m.topics:[]).map(function(t){return{title:str(t.title),discuss:str(t.discuss),decision:str(t.decision)}})}});
  var minuteIds={}; minutes.forEach(function(m){minuteIds[m.id]=1});
- var actions=(Array.isArray(data.actions)?data.actions:[]).map(function(a){var mid=idMap[a.minuteId]||a.minuteId;return{id:cleanId(a.id,"TL"),title:str(a.title),minuteId:minuteIds[mid]?mid:"",pic:str(a.pic),target:/^\d{4}-\d{2}-\d{2}$/.test(a.target)?a.target:today(),status:["Belum","Diproses","Selesai"].indexOf(a.status)>-1?a.status:"Belum",priority:["Tinggi","Sedang","Rendah"].indexOf(a.priority)>-1?a.priority:"Sedang",note:str(a.note),photo:safeImg(a.photo),photoName:str(a.photoName)}});
+ var actions=(Array.isArray(data.actions)?data.actions:[]).map(function(a){var mid=idMap[a.minuteId]||a.minuteId;return{id:cleanId(a.id,"TL"),title:str(a.title),minuteId:minuteIds[mid]?mid:"",pic:str(a.pic),target:/^\d{4}-\d{2}-\d{2}$/.test(a.target)?a.target:today(),status:["Belum","Diproses","Selesai"].indexOf(a.status)>-1?a.status:"Belum",priority:["Tinggi","Sedang","Rendah"].indexOf(a.priority)>-1?a.priority:"Sedang",note:str(a.note),photo:safeImg(a.photo),photoName:str(a.photoName),photoTipe:str(a.photoTipe),photoUkuran:+a.photoUkuran||0}});
  var checklist={}; if(data.checklist&&typeof data.checklist==="object"){Object.keys(data.checklist).forEach(function(k){if(/^[a-z-]+$/.test(k)&&["Belum diuji","Lulus","Gagal"].indexOf(data.checklist[k])>-1)checklist[k]=data.checklist[k]})}
  return {docs:docs,minutes:minutes,actions:actions,checklist:checklist};
 }
-function applyImport(){
+async function applyImport(){
  if(!requireEdit("mengimpor/memulihkan data"))return;
  if(!pendingImport)return;
+ state.docs.forEach(function(d){if(d.fileUrl)try{URL.revokeObjectURL(d.fileUrl)}catch(e){}});
+ state.actions.forEach(function(a){if(a.photoUrl)try{URL.revokeObjectURL(a.photoUrl)}catch(e){}});
  state.docs=pendingImport.docs||[];state.minutes=pendingImport.minutes||[];state.actions=pendingImport.actions||[];state.checklist=pendingImport.checklist||{};
- var jml=state.docs.length+" dokumen, "+state.minutes.length+" notulensi, "+state.actions.length+" tindak lanjut";pendingImport=null;save();addLog("Backup","Data dipulihkan dari backup","Backup dipulihkan: "+jml+". Akun login dan log tidak berubah.");view="dashboard";render();toast("Data berhasil dipulihkan dari backup.");
+ var jml=state.docs.length+" dokumen, "+state.minutes.length+" notulensi, "+state.actions.length+" tindak lanjut";pendingImport=null;
+ /* Berkas dari backup masuk kembali ke gudang; gudang lama dibersihkan
+    dulu supaya berkas data sebelumnya tidak tertinggal. Bila gudang
+    gagal, dataURL tetap di localStorage (tidak di-strip). */
+ await hapusSemuaBerkas();
+ var tugas=[];
+ state.docs.forEach(function(d){
+  if(safeDataUrl(d.fileData)){
+   var blob=dataUrlKeBlob(d.fileData),nama=d.fileName||"lampiran",tipe=d.fileTipe||blob.type||tipeDariNama(nama);
+   tugas.push(idbBerkas("put",kunciBerkasDoc(d.id),{blob:blob,nama:nama,tipe:tipe})
+    .then(function(){return pasangBerkasDoc(d,blob,nama,tipe)}).catch(function(){}));
+  }
+ });
+ state.actions.forEach(function(a){
+  if(safeImg(a.photo)){
+   var blob=dataUrlKeBlob(a.photo),nama=a.photoName||"foto-bukti",tipe=a.photoTipe||blob.type||tipeDariNama(nama);
+   tugas.push(idbBerkas("put",kunciBerkasAction(a.id),{blob:blob,nama:nama,tipe:tipe})
+    .then(function(){return pasangFotoAction(a,blob,nama,tipe)}).catch(function(){}));
+  }
+ });
+ await Promise.all(tugas);
+ save();addLog("Backup","Data dipulihkan dari backup","Backup dipulihkan: "+jml+". Lampiran/foto masuk gudang berkas. Akun login dan log tidak berubah.");view="dashboard";render();toast("Data berhasil dipulihkan dari backup.");
 }
 function netStatus(){$("#netBadge").textContent=navigator.onLine?"● Online":"○ Offline — data lokal aman"}
 window.addEventListener("online",netStatus);window.addEventListener("offline",netStatus);
-netStatus();render();
+netStatus();render();muatBerkas();
 </script>
 <script>
 if('serviceWorker' in navigator){let refreshing=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!refreshing){refreshing=true;location.reload();}});window.addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register('sw.js');const check=()=>reg.update().catch(()=>{});check();setInterval(check,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'SKIP_WAITING'});});});}catch(e){}});}
