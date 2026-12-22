@@ -191,7 +191,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
  <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
  <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC…" aria-label="Pencarian global"></div>
- <div class="ver"><span class="badge">v1.2.3</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
+ <div class="ver"><span class="badge">v1.2.4</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
 </div></header>
 
 <div class="layout">
@@ -206,7 +206,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
 
 <script>
 "use strict";
-var VERSION="1.2.3", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
+var VERSION="1.2.4", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -308,6 +308,17 @@ function canEditUser(u){return !!u&&(!!u.utama||u.akses==="edit")}
 function canAdminUser(u){return !!u&&!!u.utama}
 function canEdit(){return canEditUser(currentUser())}
 function canAdmin(){return canAdminUser(currentUser())}
+/* Log Aktivitas hanya untuk admin utama (username "admin", utama).
+   Anggota edit/lihat saja — termasuk jabatan "Admin" non-admin —
+   tidak melihat menu/tombolnya dan tidak bisa membuka halamannya.
+   Pencatatan log (addLog) tetap jalan untuk semua pengguna. */
+function canViewLogUser(u){return !!u&&u.username==="admin"&&!!u.utama}
+function canViewLog(){return canViewLogUser(currentUser())}
+function requireLogAdmin(aksi){
+ if(canViewLog())return true;
+ toast("Log Aktivitas hanya bisa dilihat admin utama — "+(aksi||"membuka log aktivitas")+" tidak diizinkan. Hak akses Anda: "+hakLabel(currentUser())+".");
+ return false;
+}
 function hakLabel(u){
  if(!u)return"-";
  if(u.utama)return"Admin utama — akses penuh";
@@ -329,14 +340,16 @@ function requireAdmin(aksi){
    tiap fungsi tetap penegak utama; sapuan ini hanya tampilan. */
 function tombolMutasi(onclick){
  var o=String(onclick||"");
- if(/delDoc|delMinute|delAction|confirmReset|doReset|confirmClearLog|doClearLog|runPendingDelete|openUserForm|saveUser|openResetPw|doResetPw|setUserAktif|delUser|kelolaPengguna/.test(o))return"admin";
+ if(/delDoc|delMinute|delAction|confirmReset|doReset|confirmClearLog|doClearLog|runPendingDelete|openUserForm|saveUser|openResetPw|doResetPw|setUserAktif|delUser|kelolaPengguna|logAktivitas|exportLogCSV/.test(o))return"admin";
  if(/openDocForm|openMinuteForm|openActionForm|saveDoc|saveMinute|saveAction|setActionStatus|toggleArchive|setCheck|addTopic|applyImport|importFile/.test(o))return"edit";
  return null;
 }
 function applyAksesUI(){
- if(canEdit()&&canAdmin())return;
+ if(canViewLog())return;
  document.querySelectorAll("button").forEach(function(b){
-  var jenis=tombolMutasi(b.getAttribute?b.getAttribute("onclick"):"");
+  var oc=b.getAttribute?b.getAttribute("onclick"):"";
+  if(/logAktivitas|exportLogCSV/.test(oc||"")&&!canViewLog()){b.disabled=true;b.style.display="none";return}
+  var jenis=tombolMutasi(oc);
   if(!jenis)return;
   if(jenis==="admin"&&canAdmin())return;
   if(jenis==="edit"&&canEdit())return;
@@ -404,7 +417,10 @@ function doLogout(){
  loginUser=u.username;loginError="";loginShowPw=false;closeModal();view="dashboard";detailMinute=null;
  render();window.scrollTo(0,0);toast("Sudah keluar. Sampai jumpa, "+u.nama+".");
 }
-function goView(v){view=v;detailMinute=null;render();window.scrollTo(0,0)}
+function goView(v){
+ if(v==="logAktivitas"&&!canViewLog()){view="lainnya";detailMinute=null;render();window.scrollTo(0,0);requireLogAdmin("membuka Log Aktivitas");return}
+ view=v;detailMinute=null;render();window.scrollTo(0,0);
+}
 function renderUserChip(){
  var chip=$("#userChip"),u=currentUser();
  if(!chip)return;
@@ -442,14 +458,15 @@ function vInfoLogin(){
  +'<dt>Perangkat</dt><dd>'+esc(ses.device||perangkatRingkas())+'</dd>'
  +'<dt>Status akun</dt><dd>'+(u.aktif===false?"Nonaktif":"Aktif")+'</dd></dl>'
  +'<div class="note">Login ini <b>lokal di perangkat</b>, bukan akun server/online. Semua anggota memakai <b>data bersama tim</b> yang sama di perangkat ini'+(canEdit()?"":' — hak akses Anda <b>lihat saja</b>, jadi tambah/edit/hapus/impor/reset ditolak, tetapi melihat, mencari, dan mengekspor tetap bisa')+'. Akun, sesi, dan log aktivitas hanya tersimpan di perangkat ini dan tetap berfungsi offline. Reset Data tidak menghapus akun, sesi, dan log.</div></div>'
- +'<div class="card"><h3>Akun &amp; Aktivitas</h3><p class="sub">Lihat riwayat aktivitas, kelola pengguna, atau keluar dari akun ini.</p><div class="row">'
- +'<button class="btn soft" onclick="goView(\'logAktivitas\')">Log Aktivitas</button>'
+ +'<div class="card"><h3>Akun &amp; Aktivitas</h3><p class="sub">'+(canViewLog()?"Lihat riwayat aktivitas, kelola pengguna, atau keluar dari akun ini.":"Keluar dari akun ini.")+'</p><div class="row">'
+ +(canViewLog()?'<button class="btn soft" onclick="goView(\'logAktivitas\')">Log Aktivitas</button>':"")
  +(canAdmin()?'<button class="btn soft" onclick="goView(\'kelolaPengguna\')">Kelola Pengguna</button>':"")
  +'<button class="btn danger" onclick="doLogout()">Keluar</button></div>'
  +'<p class="sub" style="margin:14px 0 0">Keluar dulu, lalu masuk dengan akun lain dari layar Login.</p></div></div>';
 }
 var logFilter="Semua",logQuery="";
 function filteredLog(){
+ if(!canViewLog())return [];
  return logStore.filter(function(l){
   if(logFilter!=="Semua"&&l.jenis!==logFilter)return false;
   if(!logQuery)return true;
@@ -457,6 +474,7 @@ function filteredLog(){
  });
 }
 function logListHTML(){
+ if(!canViewLog())return "";
  var list=filteredLog();
  if(!list.length)return '<div class="empty"><b>Tidak ada log</b>'+(logStore.length?"Ubah filter atau kata pencarian.":"Aktivitas akan tercatat di sini mulai dari login.")+'</div>';
  return list.map(function(l){
@@ -466,6 +484,7 @@ function logListHTML(){
  }).join("");
 }
 function vLog(){
+ if(!canViewLog())return vLainnya();
  var jenis=["Semua","Login","Data","Ekspor","Backup","Pengguna","Sistem"];
  var opts=jenis.map(function(j){return '<option '+(logFilter===j?"selected":"")+">"+j+"</option>"}).join("");
  return head("Log Aktivitas","Riwayat login dan aktivitas data di perangkat ini — password tidak pernah dicatat.",
@@ -477,17 +496,18 @@ function vLog(){
  +'<p class="sub" id="logCount">'+filteredLog().length+" dari "+logStore.length+" catatan (maks. 500 terakhir)</p>"
  +'<div id="logList">'+logListHTML()+"</div>";
 }
-function refreshLogList(){var el=$("#logList");if(el)el.innerHTML=logListHTML();
+function refreshLogList(){if(!canViewLog()){var el0=$("#logList");if(el0)el0.innerHTML="";var c0=$("#logCount");if(c0)c0.textContent="";return}var el=$("#logList");if(el)el.innerHTML=logListHTML();
  var c=$("#logCount");if(c)c.textContent=filteredLog().length+" dari "+logStore.length+" catatan (maks. 500 terakhir)"}
 function exportLogCSV(){
+ if(!requireLogAdmin("mengekspor log aktivitas"))return;
  var rows=[["Waktu","Jenis","Aksi","Detail","Nama","Username","Jabatan"].join(",")].concat(
   filteredLog().map(function(l){return [fmtWaktu(l.waktu),l.jenis,l.aksi,l.detail,l.nama,l.username,l.jabatan].map(csvCell).join(",")}));
  download("log-aktivitas-"+today()+".csv",new Blob(["\ufeff"+rows.join("\n")],{type:"text/csv"}));
  addLog("Ekspor","Ekspor log aktivitas","Log aktivitas diunduh sebagai CSV ("+filteredLog().length+" catatan).");
  toast("Log aktivitas CSV diunduh.");refreshLogList();
 }
-function confirmClearLog(){if(!requireAdmin("menghapus log aktivitas"))return;confirmBox("Hapus Semua Log?","Seluruh riwayat log aktivitas di perangkat ini akan dihapus. Tindakan ini tidak bisa dibatalkan.","Ya, Hapus Log","doClearLog")}
-function doClearLog(){if(!requireAdmin("menghapus log aktivitas"))return;var n=logStore.length;logStore=[];saveLog();closeModal();
+function confirmClearLog(){if(!requireLogAdmin("menghapus log aktivitas"))return;confirmBox("Hapus Semua Log?","Seluruh riwayat log aktivitas di perangkat ini akan dihapus. Tindakan ini tidak bisa dibatalkan.","Ya, Hapus Log","doClearLog")}
+function doClearLog(){if(!requireLogAdmin("menghapus log aktivitas"))return;var n=logStore.length;logStore=[];saveLog();closeModal();
  addLog("Sistem","Log aktivitas dihapus",n+" catatan log dihapus oleh admin utama.");
  render();toast("Log aktivitas dihapus.")}
 function vKelolaPengguna(){
@@ -774,10 +794,10 @@ var CHECKS=[
 ];
 function vLainnya(){
  var u=currentUser();
- return head("Lainnya","Info login, log aktivitas, backup terpadu, checklist uji perangkat, versi, dan reset.")
+ return head("Lainnya",canViewLog()?"Info login, log aktivitas, backup terpadu, checklist uji perangkat, versi, dan reset.":"Info login, backup terpadu, checklist uji perangkat, versi, dan reset.")
  +'<div class="card"><h3>Akun &amp; Aktivitas</h3><p class="sub">Masuk sebagai <b>'+esc(u?u.nama:"-")+'</b>'+(u?" ("+esc(u.jabatan)+" · @"+esc(u.username)+" · "+esc(hakLabel(u))+")":"")+'. Data bersama tim, login lokal di perangkat ini, sama seperti AgroCore.</p><div class="row">'
  +'<button class="btn soft" onclick="goView(\'infoLogin\')">Info Login</button>'
- +'<button class="btn soft" onclick="goView(\'logAktivitas\')">Log Aktivitas</button>'
+ +(canViewLog()?'<button class="btn soft" onclick="goView(\'logAktivitas\')">Log Aktivitas</button>':"")
  +(canAdmin()?'<button class="btn soft" onclick="goView(\'kelolaPengguna\')">Kelola Pengguna</button>':"")
  +'<button class="btn danger" onclick="doLogout()">Keluar</button></div></div>' 
  +'<div class="grid2"><div>'
@@ -798,6 +818,7 @@ function vLainnya(){
 }
 function render(){
  var u=currentUser();
+ if(view==="logAktivitas"&&!canViewLog())view="lainnya";
  document.body.classList.toggle("logged-out",!u);
  renderUserChip();renderNav();
  if(!u){$("#app").innerHTML=vLogin();return}
