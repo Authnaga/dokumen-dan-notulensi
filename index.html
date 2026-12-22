@@ -231,7 +231,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
 
 <script>
 "use strict";
-var VERSION="1.2.8", KEY="dokumen-notulensi-v1", NOMOR_BERSAMA_KEY="agronomis_nomor_surat_v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
+var VERSION="1.2.9", KEY="dokumen-notulensi-v1", NOMOR_BERSAMA_KEY="agronomis_nomor_surat_v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -1370,19 +1370,66 @@ function namaFileSurat(l,ext){
  var dasar=l.nomor?l.nomor.replace(/\//g,"-"):("Draft-"+slugName(l.hal||"surat"));
  return "Surat_"+dasar+"."+ext;
 }
+function docxSurat(l){
+ var CW=9638; /* A4 dikurangi margin kiri-kanan 20mm */
+ var doc=buatDocx(templateSurat(l.jenis).label+" "+(l.nomor||"(draft)")+" — "+(l.hal||""));
+ var F="Times New Roman";
+ function P(runs,o){
+  o=o||{};
+  doc.body.push(dxPara(runs,{align:o.align,before:o.before||0,
+   after:o.after!=null?o.after:240,line:360,left:o.left,keepNext:o.keepNext}));
+ }
+ function R(t,o){o=o||{};o.font=F;if(!o.sz)o.sz=24;return dxRun(t,o)}
+ function paragraf(teks){
+  String(teks||"").split(/\n\s*\n/).map(function(p){return p.trim()}).filter(Boolean)
+   .forEach(function(p){P(R(p))});
+ }
+ var kop=doc.addImage(KOP_SURAT_ATAS);
+ if(kop)doc.body.push(doc.imagePara(kop,CW,{after:240}));
+ else P(R("PT. TAZAR GUNA MANDIRI",{b:true,sz:30,color:"14532D"}),{align:"center"});
+ if(l.status==="batal")P(R("DIBATALKAN",{b:true,sz:32,color:"B91C1C",spacing:60}),{align:"center"});
+ else if(l.status==="draft")P(R("DRAFT — BELUM BERNOMOR",{b:true,color:"8A6D1F",spacing:40}),{align:"center"});
+ P(R((l.kota||"Padang")+", "+fmtTanggalSurat(l.tanggal)),{align:"right",after:240});
+ var metaRows=[
+  ["No",(l.nomor||"(draft — belum bernomor)")+(l.status==="batal"?" (DIBATALKAN)":"")],
+  ["Hal",l.hal||""],["Lamp",l.lampiran||"-"]
+ ].map(function(r){
+  return[
+   {paras:[dxPara(R(r[0]),{after:0,line:360})]},
+   {paras:[dxPara(R(":"),{after:0,line:360})]},
+   {paras:[dxPara(R(r[1],(l.status==="batal"&&r[0]==="No")?{color:"B91C1C",b:true}:{}),
+     {after:0,line:360})]}
+  ];
+ });
+ doc.body.push(dxTable(metaRows,[780,240,CW-780-240],
+  {cellMar:{top:0,left:0,bottom:0,right:0},
+   borders:{top:["nil",0,"auto"],left:["nil",0,"auto"],bottom:["nil",0,"auto"],
+    right:["nil",0,"auto"],insideH:["nil",0,"auto"],insideV:["nil",0,"auto"]}}));
+ doc.body.push(dxPara("",{after:120}));
+ var alamat=String(l.alamatTujuan||"").trim();
+ P(R("Kepada Yth.\n")+R(l.tujuan||"",{b:true})+R("\n"+(alamat||"di tempat")));
+ P(R("Dengan hormat,"));
+ paragraf(l.pembuka);
+ paragraf(l.isi);
+ paragraf(l.penutup);
+ var ttdLeft=Math.round(CW*0.55);
+ P(R("Hormat Kami,"),{left:ttdLeft,after:960,keepNext:true});
+ P(R("( "+(l.pengirim||"..............................")+" )"),{left:ttdLeft,after:0,keepNext:true});
+ if(l.jabatanPengirim)P(R(l.jabatanPengirim),{left:ttdLeft,after:0});
+ var tembusan=String(l.tembusan||"").split(/\n+/).map(function(s){return s.trim()}).filter(Boolean);
+ if(tembusan.length){
+  P(R("Tembusan:\n"+tembusan.map(function(t,i){return (i+1)+". "+t}).join("\n"),{sz:21}),
+   {before:240,after:0});
+ }
+ var kaki=doc.addImage(KOP_SURAT_BAWAH);
+ if(kaki)doc.body.push(doc.imagePara(kaki,Math.round(CW*0.76),{before:540,after:0}));
+ return doc;
+}
 function exportLetterWord(id){
  var l=suratById(id);if(!l)return;
- var css=".surat-kerja{font-family:'Times New Roman',Times,serif;font-size:12pt;line-height:1.5;color:#000}"
-  +".kop-surat img{width:100%}.kaki-surat{text-align:center;margin-top:36px}.kaki-surat img{width:76%}"
-  +".surat-kerja p{margin:0 0 12pt}.meta-surat{border-collapse:collapse;margin:0 0 12pt}.meta-surat td{padding:0;vertical-align:top}"
-  +".meta-surat td.lbl{width:52px}.meta-surat td.sep{width:16px}.ttd-surat{margin-left:55%}.ttd-space{height:64px}"
-  +".stempel-batal{color:#b91c1c;font-weight:bold;font-size:16pt;text-align:center;letter-spacing:2px}"
-  +".stempel-draft{color:#8a6d1f;font-weight:bold;text-align:center;letter-spacing:1px}"
-  +".batal-note{color:#b91c1c;font-weight:bold}.tembusan{font-size:10.5pt}";
- var html="<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'>"
-  +"<style>@page{size:A4;margin:18mm 20mm}body{margin:0}"+css+"</style></head><body>"+letterHTML(l)+"</body></html>";
- download(namaFileSurat(l,"doc"),new Blob([html],{type:"application/msword"}));
- addLog("Ekspor","Ekspor Word surat",templateSurat(l.jenis).label+" "+(l.nomor||"(draft)")+" \""+l.hal+"\" diunduh sebagai Word berkop.");
+ download(namaFileSurat(l,"docx"),
+  docxSurat(l).blob({top:1020,right:1134,bottom:1020,left:1134}));
+ addLog("Ekspor","Ekspor Word surat",templateSurat(l.jenis).label+" "+(l.nomor||"(draft)")+" \""+l.hal+"\" diunduh sebagai Word berkop (.docx).");
  toast("Word surat diunduh.");
 }
 async function makeLetterPDF(l){
@@ -2058,96 +2105,461 @@ function mintaPPTPratinjau(){
 }
 
 
-/* ---------- Word (.doc) Desain A: tabel agar rapi di Microsoft Word ---------- */
-var PILL_COLORS={ok:["#e0f0e2","#175c2e"],warn:["#fdf0d3","#7a5605"],attn:["#fbe3dc","#8c3418"],info:["#e2ebf7","#274e7d"]};
-function wordCell(c){
- if(c&&typeof c==="object"){var col=PILL_COLORS[c.pill]||PILL_COLORS.info;
-  return'<span style="background:'+col[0]+";color:"+col[1]+';font-weight:bold;font-size:9pt;padding:2px 9px;border-radius:99px">'+esc(c.text)+"</span>"}
- return esc(c);
+/* ---------- Word (.docx) OOXML Desain A: generator tanpa CDN ----------
+   File .docx asli (Office 2021): paket ZIP berisi parts OOXML lengkap
+   ([Content_Types].xml, _rels, word/document.xml, styles, numbering,
+   fontTable, media, docProps) dibuat dengan makeZipBytes yang sama
+   dengan paket ZIP. Isi/kop/tabel sama dengan laporan Desain A lama. */
+var DOCX_MIME="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+var PILL_COLORS={ok:["E0F0E2","175C2E"],warn:["FDF0D3","7A5605"],attn:["FBE3DC","8C3418"],info:["E2EBF7","274E7D"]};
+function xesc(s){
+ return String(s==null?"":s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,"")
+  .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 }
-function wordTable(t){
- return'<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%"><colgroup>'
- +t.widths.map(function(w){return'<col style="width:'+w+'%">'}).join("")+"</colgroup><tr>"
- +t.cols.map(function(c){return'<th align="left" style="background:#14532d;color:#ffffff;font-size:9pt;letter-spacing:.05em;text-transform:uppercase;padding:7px 8px">'+esc(c)+"</th>"}).join("")+"</tr>"
- +t.rows.map(function(row,i){return"<tr>"+row.map(function(c){
-    return'<td valign="top" style="padding:7px 8px;border-bottom:1px solid #e2e8da;font-size:10pt'+(i%2?";background:#f6f9f2":"")+'">'+wordCell(c)+"</td>"}).join("")+"</tr>"}).join("")
- +"</table>";
+function dxRun(text,o){
+ o=o||{};
+ var rPr="<w:rPr>";
+ if(o.font)rPr+='<w:rFonts w:ascii="'+xesc(o.font)+'" w:hAnsi="'+xesc(o.font)+'" w:cs="'+xesc(o.font)+'"/>';
+ if(o.b)rPr+="<w:b/><w:bCs/>";
+ if(o.i)rPr+="<w:i/><w:iCs/>";
+ if(o.caps)rPr+="<w:caps/>";
+ if(o.color)rPr+='<w:color w:val="'+o.color+'"/>';
+ if(o.spacing)rPr+='<w:spacing w:val="'+o.spacing+'"/>';
+ if(o.sz)rPr+='<w:sz w:val="'+o.sz+'"/><w:szCs w:val="'+o.sz+'"/>';
+ if(o.u)rPr+='<w:u w:val="single"/>';
+ if(o.shd)rPr+='<w:shd w:val="clear" w:color="auto" w:fill="'+o.shd+'"/>';
+ rPr+='<w:lang w:val="id-ID"/></w:rPr>';
+ var parts=String(text==null?"":text).split("\n");
+ var inner=parts.map(function(p){
+  return p.split("\t").map(function(seg){
+   return seg===""?"":'<w:t xml:space="preserve">'+xesc(seg)+"</w:t>";
+  }).join("<w:tab/>");
+ }).join("<w:br/>");
+ return "<w:r>"+rPr+inner+"</w:r>";
 }
-function wordIdent(ident){
- var rows="";
+function dxPara(content,o){
+ o=o||{};
+ var pPr="";
+ if(o.style)pPr+='<w:pStyle w:val="'+o.style+'"/>';
+ if(o.keepNext)pPr+="<w:keepNext/>";
+ if(o.keepLines)pPr+="<w:keepLines/>";
+ if(o.pageBreakBefore)pPr+="<w:pageBreakBefore/>";
+ if(o.numId!=null)pPr+='<w:numPr><w:ilvl w:val="0"/><w:numId w:val="'+o.numId+'"/></w:numPr>';
+ if(o.pBdr)pPr+="<w:pBdr>"+o.pBdr+"</w:pBdr>";
+ if(o.shd)pPr+='<w:shd w:val="clear" w:color="auto" w:fill="'+o.shd+'"/>';
+ var sp="";
+ if(o.before!=null)sp+=' w:before="'+o.before+'"';
+ if(o.after!=null)sp+=' w:after="'+o.after+'"';
+ if(o.line!=null)sp+=' w:line="'+o.line+'" w:lineRule="auto"';
+ if(sp)pPr+="<w:spacing"+sp+"/>";
+ var ind="";
+ if(o.left!=null)ind+=' w:left="'+o.left+'"';
+ if(o.right!=null)ind+=' w:right="'+o.right+'"';
+ if(o.firstLine!=null)ind+=' w:firstLine="'+o.firstLine+'"';
+ if(o.hanging!=null)ind+=' w:hanging="'+o.hanging+'"';
+ if(ind)pPr+="<w:ind"+ind+"/>";
+ if(o.align)pPr+='<w:jc w:val="'+o.align+'"/>';
+ return "<w:p>"+(pPr?"<w:pPr>"+pPr+"</w:pPr>":"")+(content||"")+"</w:p>";
+}
+function dxBorderXml(edges){
+ /* edges: {top:[val,sz,color],left:...,bottom:...,right:...,insideH:...,insideV:...} */
+ return ["top","left","bottom","right","insideH","insideV"].filter(function(e){return edges[e]})
+  .map(function(e){var b=edges[e];
+   return '<w:'+e+' w:val="'+b[0]+'" w:sz="'+(b[1]||4)+'" w:space="0" w:color="'+(b[2]||"auto")+'"/>';
+  }).join("");
+}
+function dxTable(rows,widths,o){
+ o=o||{};
+ var total=widths.reduce(function(s,w){return s+w},0);
+ var mar=o.cellMar||{top:70,left:110,bottom:70,right:110};
+ var tblPr='<w:tblPr><w:tblW w:w="'+total+'" w:type="dxa"/><w:jc w:val="center"/>';
+ if(o.borders)tblPr+="<w:tblBorders>"+dxBorderXml(o.borders)+"</w:tblBorders>";
+ if(o.shd)tblPr+='<w:shd w:val="clear" w:color="auto" w:fill="'+o.shd+'"/>';
+ tblPr+='<w:tblLayout w:type="fixed"/><w:tblCellMar>'
+  +'<w:top w:w="'+mar.top+'" w:type="dxa"/><w:left w:w="'+mar.left+'" w:type="dxa"/>'
+  +'<w:bottom w:w="'+mar.bottom+'" w:type="dxa"/><w:right w:w="'+mar.right+'" w:type="dxa"/>'
+  +"</w:tblCellMar></w:tblPr>";
+ var grid="<w:tblGrid>"+widths.map(function(w){return '<w:gridCol w:w="'+w+'"/>'}).join("")+"</w:tblGrid>";
+ var trs=rows.map(function(row,ri){
+  var trPr="";
+  if(o.headerRow&&ri===0)trPr='<w:trPr><w:cantSplit/><w:tblHeader w:val="true"/></w:trPr>';
+  else if(o.cantSplit)trPr="<w:trPr><w:cantSplit/></w:trPr>";
+  var tcs=row.map(function(cell,ci){
+   cell=cell||{};
+   var tcPr='<w:tcPr><w:tcW w:w="'+widths[ci]+'" w:type="dxa"/>';
+   if(cell.borders)tcPr+="<w:tcBorders>"+dxBorderXml(cell.borders)+"</w:tcBorders>";
+   if(cell.shd)tcPr+='<w:shd w:val="clear" w:color="auto" w:fill="'+cell.shd+'"/>';
+   if(cell.valign)tcPr+='<w:vAlign w:val="'+cell.valign+'"/>';
+   tcPr+="</w:tcPr>";
+   var paras=(cell.paras&&cell.paras.length)?cell.paras.join(""):dxPara("",{after:0});
+   return "<w:tc>"+tcPr+paras+"</w:tc>";
+  }).join("");
+  return "<w:tr>"+trPr+tcs+"</w:tr>";
+ }).join("");
+ return "<w:tbl>"+tblPr+grid+trs+"</w:tbl>";
+}
+function dxImgSize(bytes,ext){
+ try{
+  if(ext==="png"&&bytes.length>24){
+   var w=(bytes[16]<<24)|(bytes[17]<<16)|(bytes[18]<<8)|bytes[19];
+   var h=(bytes[20]<<24)|(bytes[21]<<16)|(bytes[22]<<8)|bytes[23];
+   if(w>0&&h>0)return[w,h];
+  }
+  if(ext==="gif"&&bytes.length>10){
+   var gw=bytes[6]|(bytes[7]<<8),gh=bytes[8]|(bytes[9]<<8);
+   if(gw>0&&gh>0)return[gw,gh];
+  }
+  if((ext==="jpg"||ext==="jpeg")&&bytes.length>4){
+   var i=2;
+   while(i<bytes.length-9){
+    if(bytes[i]!==0xFF){i++;continue}
+    var marker=bytes[i+1];
+    if(marker>=0xC0&&marker<=0xCF&&marker!==0xC4&&marker!==0xC8&&marker!==0xCC){
+     var jh=(bytes[i+5]<<8)|bytes[i+6],jw=(bytes[i+7]<<8)|bytes[i+8];
+     if(jw>0&&jh>0)return[jw,jh];
+     break;
+    }
+    if(marker===0xD8||marker===0x01||(marker>=0xD0&&marker<=0xD7)){i+=2;continue}
+    var segLen=(bytes[i+2]<<8)|bytes[i+3];
+    if(segLen<2)break;
+    i+=2+segLen;
+   }
+  }
+  if(ext==="webp"&&bytes.length>30){
+   var tag=String.fromCharCode(bytes[12],bytes[13],bytes[14],bytes[15]);
+   if(tag==="VP8X"){
+    var xw=1+(bytes[24]|(bytes[25]<<8)|(bytes[26]<<16));
+    var xh=1+(bytes[27]|(bytes[28]<<8)|(bytes[29]<<16));
+    if(xw>1&&xh>1)return[xw,xh];
+   }else if(tag==="VP8L"&&bytes.length>25){
+    var bits=bytes[21]|(bytes[22]<<8)|(bytes[23]<<16)|(bytes[24]<<24);
+    var lw=(bits&0x3FFF)+1,lh=((bits>>14)&0x3FFF)+1;
+    if(lw>1&&lh>1)return[lw,lh];
+   }else if(tag==="VP8 "&&bytes.length>30){
+    var vw=(bytes[26]|(bytes[27]<<8))&0x3FFF,vh=(bytes[28]|(bytes[29]<<8))&0x3FFF;
+    if(vw>0&&vh>0)return[vw,vh];
+   }
+  }
+ }catch(e){}
+ return[800,600];
+}
+function buatDocx(judul){
+ var doc={judul:judul||"Dokumen",images:[],numCount:0,body:[]};
+ doc.addImage=function(dataUrl){
+  var m=/^data:image\/(png|jpe?g|gif|webp);base64,([A-Za-z0-9+\/=]+)$/.exec(String(dataUrl||""));
+  if(!m)return null;
+  var ext=m[1]==="jpeg"?"jpg":m[1];
+  var bytes;
+  try{bytes=base64Bytes(m[2])}catch(e){return null}
+  var size=dxImgSize(bytes,ext);
+  var img={ext:ext,bytes:bytes,w:size[0],h:size[1],
+   rid:"rId"+(4+doc.images.length),name:"image"+(doc.images.length+1)+"."+ext,
+   id:doc.images.length+1};
+  doc.images.push(img);
+  return img;
+ };
+ doc.imagePara=function(img,widthTwips,o){
+  o=o||{};
+  var cx=Math.round(widthTwips*635);
+  var cy=Math.round(cx*img.h/img.w);
+  var maxCy=o.maxHeightEmu||0;
+  if(maxCy&&cy>maxCy){cx=Math.round(cx*maxCy/cy);cy=maxCy}
+  var drawing='<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+   +'<wp:extent cx="'+cx+'" cy="'+cy+'"/>'
+   +'<wp:effectExtent l="0" t="0" r="0" b="0"/>'
+   +'<wp:docPr id="'+img.id+'" name="Gambar '+img.id+'"/>'
+   +'<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+   +'<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+   +'<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+   +'<pic:nvPicPr><pic:cNvPr id="'+img.id+'" name="'+img.name+'"/><pic:cNvPicPr/></pic:nvPicPr>'
+   +'<pic:blipFill><a:blip r:embed="'+img.rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+   +'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>'
+   +'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+   +"</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>";
+  return dxPara(drawing,{align:o.align||"center",before:o.before||0,after:o.after||0,line:240});
+ };
+ doc.newNum=function(){doc.numCount++;return doc.numCount};
+ doc.build=function(sect){
+  sect=sect||{};
+  var now=new Date().toISOString().replace(/\.\d+Z$/,"Z");
+  var exts={};
+  doc.images.forEach(function(im){exts[im.ext]=1});
+  var ctTypes={png:"image/png",jpg:"image/jpeg",gif:"image/gif",webp:"image/webp"};
+  var contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+   +'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+   +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+   +'<Default Extension="xml" ContentType="application/xml"/>'
+   +Object.keys(exts).map(function(e){
+     return '<Default Extension="'+e+'" ContentType="'+ctTypes[e]+'"/>'}).join("")
+   +'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+   +'<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+   +'<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
+   +'<Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/>'
+   +'<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+   +'<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'
+   +"</Types>";
+  var rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+   +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+   +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+   +'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+   +'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>'
+   +"</Relationships>";
+  var docRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+   +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+   +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+   +'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>'
+   +'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/>'
+   +doc.images.map(function(im){
+     return '<Relationship Id="'+im.rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/'+im.name+'"/>';
+    }).join("")
+   +"</Relationships>";
+  var styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+   +'<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+   +"<w:docDefaults><w:rPrDefault><w:rPr>"
+   +'<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>'
+   +'<w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="id-ID"/>'
+   +"</w:rPr></w:rPrDefault>"
+   +'<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault>'
+   +"</w:docDefaults>"
+   +'<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>'
+   +'<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>'
+   +'<w:pPr><w:spacing w:after="120"/><w:jc w:val="center"/></w:pPr>'
+   +'<w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:b/><w:color w:val="123C24"/><w:sz w:val="44"/><w:szCs w:val="44"/></w:rPr></w:style>'
+   +'<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>'
+   +'<w:pPr><w:keepNext/><w:spacing w:before="360" w:after="160"/><w:outlineLvl w:val="0"/></w:pPr>'
+   +'<w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:b/><w:color w:val="123C24"/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:style>'
+   +'<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>'
+   +'<w:pPr><w:keepNext/><w:spacing w:before="330" w:after="150"/><w:outlineLvl w:val="1"/></w:pPr>'
+   +'<w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:b/><w:color w:val="123C24"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>'
+   +'<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>'
+   +'<w:pPr><w:keepNext/><w:spacing w:before="210" w:after="105"/><w:outlineLvl w:val="2"/></w:pPr>'
+   +'<w:rPr><w:b/><w:color w:val="14532D"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:style>'
+   +'<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/>'
+   +'<w:pPr><w:tabs><w:tab w:val="num" w:pos="360"/></w:tabs><w:ind w:left="360" w:hanging="180"/></w:pPr></w:style>'
+   +"</w:styles>";
+  var numbering='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+   +'<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+   +'<w:abstractNum w:abstractNumId="0">'
+   +'<w:multiLevelType w:val="singleLevel"/>'
+   +'<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:suff w:val="space"/><w:lvlText w:val="%1."/>'
+   +'<w:lvlJc w:val="left"/><w:pPr><w:tabs><w:tab w:val="num" w:pos="360"/></w:tabs><w:ind w:left="360" w:hanging="180"/></w:pPr></w:lvl>'
+   +"</w:abstractNum>"
+   +Array.from({length:Math.max(doc.numCount,1)},function(_,i){
+     return '<w:num w:numId="'+(i+1)+'"><w:abstractNumId w:val="0"/>'
+      +'<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>';
+    }).join("")
+   +"</w:numbering>";
+  var fontTable='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+   +'<w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+   +[["Calibri","swiss"],["Georgia","roman"],["Times New Roman","roman"],["Arial","swiss"]]
+    .map(function(f){
+     return '<w:font w:name="'+f[0]+'"><w:charset w:val="00"/><w:family w:val="'+f[1]+'"/><w:pitch w:val="variable"/></w:font>';
+    }).join("")
+   +"</w:fonts>";
+  var core='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+   +'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+   +'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" '
+   +'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+   +"<dc:title>"+xesc(doc.judul)+"</dc:title>"
+   +"<dc:creator>Dokumen dan Notulensi v"+VERSION+"</dc:creator>"
+   +"<cp:lastModifiedBy>Dokumen dan Notulensi v"+VERSION+"</cp:lastModifiedBy>"
+   +'<dcterms:created xsi:type="dcterms:W3CDTF">'+now+"</dcterms:created>"
+   +'<dcterms:modified xsi:type="dcterms:W3CDTF">'+now+"</dcterms:modified>"
+   +"</cp:coreProperties>";
+  var app='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+   +'<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">'
+   +"<Application>Dokumen dan Notulensi</Application><AppVersion>"+VERSION+"</AppVersion>"
+   +"</Properties>";
+  var sectPr="<w:sectPr>"
+   +'<w:pgSz w:w="11906" w:h="16838" w:orient="portrait"/>'
+   +'<w:pgMar w:top="'+(sect.top||907)+'" w:right="'+(sect.right||850)+'" w:bottom="'+(sect.bottom||907)
+   +'" w:left="'+(sect.left||850)+'" w:header="567" w:footer="567" w:gutter="0"/>'
+   +'<w:cols w:space="708"/><w:docGrid w:linePitch="360"/></w:sectPr>';
+  var documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+   +'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+   +'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+   +'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
+   +"<w:body>"+doc.body.join("")+sectPr+"</w:body></w:document>";
+  var files=[
+   {name:"[Content_Types].xml",data:contentTypes},
+   {name:"_rels/.rels",data:rootRels},
+   {name:"docProps/core.xml",data:core},
+   {name:"docProps/app.xml",data:app},
+   {name:"word/document.xml",data:documentXml},
+   {name:"word/_rels/document.xml.rels",data:docRels},
+   {name:"word/styles.xml",data:styles},
+   {name:"word/numbering.xml",data:numbering},
+   {name:"word/fontTable.xml",data:fontTable}
+  ];
+  doc.images.forEach(function(im){files.push({name:"word/media/"+im.name,data:im.bytes})});
+  return makeZipBytes(files);
+ };
+ doc.blob=function(sect){return new Blob([doc.build(sect)],{type:DOCX_MIME})};
+ return doc;
+}
+/* ---------- Laporan Desain A -> .docx (model sama dengan pratinjau/PDF) ---------- */
+var DX_CW=10206; /* A4 dikurangi margin kiri-kanan 15mm */
+function dxCellPara(c,o){
+ o=o||{};
+ if(c&&typeof c==="object"){
+  var col=PILL_COLORS[c.pill]||PILL_COLORS.info;
+  return dxPara(dxRun(" "+c.text+" ",{b:true,sz:18,color:col[1],shd:col[0]}),
+   {after:0,line:300});
+ }
+ return dxPara(dxRun(String(c==null?"":c),{sz:o.sz||20}),{after:0,line:300});
+}
+function dxDataTable(t){
+ var widths=t.widths.map(function(w){return Math.round(DX_CW*w/100)});
+ var diff=DX_CW-widths.reduce(function(s,w){return s+w},0);
+ widths[widths.length-1]+=diff;
+ var rows=[t.cols.map(function(c){
+   return{shd:"14532D",valign:"center",
+    paras:[dxPara(dxRun(c,{b:true,caps:true,sz:18,color:"FFFFFF",spacing:20}),{after:0,line:276})]};
+  })].concat(t.rows.map(function(row,i){
+   return row.map(function(c){
+    return{shd:i%2?"F6F9F2":null,valign:"top",paras:[dxCellPara(c)]};
+   });
+  }));
+ return dxTable(rows,widths,{headerRow:true,
+  borders:{top:["single",4,"E2E8DA"],left:["nil",0,"auto"],bottom:["single",4,"E2E8DA"],
+   right:["nil",0,"auto"],insideH:["single",4,"E2E8DA"],insideV:["nil",0,"auto"]}});
+}
+function dxIdentTable(ident){
+ var rows=[];
  for(var i=0;i<ident.length;i+=2){
-  rows+="<tr>"+[ident[i],ident[i+1]].map(function(r){
-   return r?'<td valign="top" width="50%" style="padding:4px 8px;font-size:10pt"><b style="color:#14532d">'+esc(r[0])+":</b> "+esc(r[1])+"</td>"
-           :'<td width="50%"></td>'}).join("")+"</tr>";
+  rows.push([ident[i],ident[i+1]].map(function(r){
+   if(!r)return{shd:"F6F9F2",paras:[dxPara("",{after:0})]};
+   return{shd:"F6F9F2",valign:"top",paras:[dxPara(
+    dxRun(r[0]+": ",{b:true,sz:20,color:"14532D"})+dxRun(r[1],{sz:20}),
+    {after:0,line:300})]};
+  }));
  }
- return'<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;background:#f6f9f2;border:1.5px solid #b9c8ae">'+rows+"</table>";
+ return dxTable(rows,[DX_CW/2,DX_CW/2],{shd:"F6F9F2",
+  cellMar:{top:60,left:120,bottom:60,right:120},
+  borders:{top:["single",9,"B9C8AE"],left:["single",9,"B9C8AE"],bottom:["single",9,"B9C8AE"],
+   right:["single",9,"B9C8AE"],insideH:["single",4,"D8E2CE"],insideV:["single",4,"D8E2CE"]}});
 }
-function wordKop(r){
- return'<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;background:#14532d;border-bottom:4px double #c19a3d"><tr>'
- +'<td valign="middle" style="padding:16px 18px;color:#f2f6ee">'
- +'<div style="font-size:14pt;font-weight:bold;letter-spacing:.06em">TIM AGRONOMI</div>'
- +'<div style="font-size:9pt;color:#d7e6d2">Perkebunan Kelapa Sawit · Dokumen dan Notulensi</div></td>'
- +'<td valign="middle" align="right" style="padding:16px 18px;color:#f2f6ee;font-size:9pt">'
- +r.docno.map(esc).join("<br>")+"</td></tr></table>";
+function dxKopTable(r){
+ return dxTable([[
+  {shd:"14532D",valign:"center",paras:[
+   dxPara(dxRun("TIM AGRONOMI",{b:true,sz:28,color:"F2F6EE",spacing:60}),{after:30,line:276}),
+   dxPara(dxRun("Perkebunan Kelapa Sawit · Dokumen dan Notulensi",{sz:18,color:"D7E6D2"}),{after:0,line:276})]},
+  {shd:"14532D",valign:"center",paras:r.docno.map(function(d){
+   return dxPara(dxRun(d,{sz:18,color:"F2F6EE"}),{align:"right",after:0,line:276})})}
+ ]],[Math.round(DX_CW*0.68),DX_CW-Math.round(DX_CW*0.68)],
+ {cellMar:{top:230,left:260,bottom:230,right:260},
+  borders:{top:["nil",0,"auto"],left:["nil",0,"auto"],bottom:["double",18,"C19A3D"],
+   right:["nil",0,"auto"],insideH:["nil",0,"auto"],insideV:["nil",0,"auto"]}});
 }
-function wordTitle(kicker,title,subtitle){
- return'<div align="center" style="text-align:center;margin:22px 0 18px">'
- +'<div style="font-size:9pt;font-weight:bold;letter-spacing:.22em;text-transform:uppercase;color:#8a6d1f">'+esc(kicker)+"</div>"
- +'<div style="font-family:Georgia,serif;font-size:22pt;font-weight:bold;color:#123c24;line-height:1.15">'+esc(title)+"</div>"
- +'<div style="font-size:10.5pt;color:#4c5a47;margin-top:6px">'+esc(subtitle)+"</div></div>";
+function dxTitleBlock(doc,kicker,title,subtitle){
+ doc.body.push(dxPara(dxRun(kicker,{b:true,caps:true,sz:18,color:"8A6D1F",spacing:60}),
+  {align:"center",before:330,after:90,line:276,keepNext:true}));
+ doc.body.push(dxPara(dxRun(title,{b:true,sz:44,color:"123C24",font:"Georgia"}),
+  {align:"center",after:90,line:300,keepNext:true}));
+ doc.body.push(dxPara(dxRun(subtitle,{sz:21,color:"4C5A47"}),
+  {align:"center",after:270,line:300}));
 }
-function wordSection(s){
- var h='<h2 style="font-family:Georgia,serif;font-size:14pt;color:#123c24;border-bottom:2px solid #c19a3d;padding-bottom:4px;margin:22px 0 10px">'+esc(s.heading)+"</h2>";
- if(s.type==="text")h+='<p style="font-size:10.5pt;line-height:1.6;margin:0">'+esc(s.body)+"</p>";
- else if(s.type==="list")h+='<ol style="font-size:10.5pt;line-height:1.6;margin:0 0 0 18px;padding:0">'
-   +s.items.map(function(i){return'<li style="margin-bottom:4px">'+esc(i)+"</li>"}).join("")+"</ol>";
- else if(s.type==="table")h+=wordTable(s);
- else if(s.type==="minute"){
+function dxSection(doc,s){
+ doc.body.push(dxPara(dxRun(s.heading,{b:true,sz:28,color:"123C24",font:"Georgia"}),
+  {before:330,after:150,line:300,keepNext:true,
+   pBdr:'<w:bottom w:val="single" w:sz="12" w:space="4" w:color="C19A3D"/>'}));
+ if(s.type==="text"){
+  doc.body.push(dxPara(dxRun(s.body,{sz:21}),{after:0,line:384}));
+ }else if(s.type==="list"){
+  var numId=doc.newNum();
+  s.items.forEach(function(item){
+   doc.body.push(dxPara(dxRun(item,{sz:21}),
+    {style:"ListParagraph",numId:numId,left:360,hanging:180,after:60,line:384}));
+  });
+ }else if(s.type==="table"){
+  doc.body.push(dxDataTable(s));
+ }else if(s.type==="minute"){
   var m=s.minute,acts=state.actions.filter(function(a){return a.minuteId===m.id}),tt=topicsTable(m);
-  h+=wordIdent(minuteIdent(m))
-   +'<h3 style="font-size:11pt;color:#14532d;margin:14px 0 7px">Pembahasan &amp; Keputusan</h3>'
-   +(tt.type==="table"?wordTable(tt):'<p style="font-size:10.5pt;margin:0">'+esc(tt.body)+"</p>")
-   +'<h3 style="font-size:11pt;color:#14532d;margin:14px 0 7px">Tindak Lanjut</h3>'
-   +(acts.length?wordTable(actionsTable(acts)):'<p style="font-size:10.5pt;margin:0">Belum ada tindak lanjut tercatat dari notulensi ini.</p>');
+  doc.body.push(dxIdentTable(minuteIdent(m)));
+  doc.body.push(dxPara(dxRun("Pembahasan & Keputusan",{b:true,sz:22,color:"14532D"}),
+   {before:210,after:105,line:300,keepNext:true}));
+  if(tt.type==="table")doc.body.push(dxDataTable(tt));
+  else doc.body.push(dxPara(dxRun(tt.body,{sz:21}),{after:0,line:384}));
+  doc.body.push(dxPara(dxRun("Tindak Lanjut",{b:true,sz:22,color:"14532D"}),
+   {before:210,after:105,line:300,keepNext:true}));
+  if(acts.length)doc.body.push(dxDataTable(actionsTable(acts)));
+  else doc.body.push(dxPara(dxRun("Belum ada tindak lanjut tercatat dari notulensi ini.",{sz:21}),
+   {after:0,line:384}));
  }
- return h;
 }
-function renderReportWord(r){
- var kpi='<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;border-top:2.5px solid #14532d;border-bottom:1px solid #cdd8c4;margin-top:16px"><tr>'
-  +r.kpi.map(function(k,i){return'<td align="center" width="25%" style="padding:11px 6px;text-align:center'+(i?";border-left:1px solid #dfe7d6":"")+'">'
-    +'<div style="font-size:19pt;font-weight:bold;color:#14532d;line-height:1">'+esc(k[0])+"</div>"
-    +'<div style="font-size:8pt;color:#5d6b58;text-transform:uppercase;letter-spacing:.07em;font-weight:bold;margin-top:4px">'+esc(k[1])+"</div></td>"}).join("")
-  +"</tr></table>";
- var sign='<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;margin-top:30px"><tr>'
-  +r.sign.map(function(s,i){return'<td valign="top" width="50%" style="padding-right:28px;font-size:10.5pt">'
-    +(i===0?esc(r.signPlace):"&nbsp;")+"<br><b>"+esc(s[0])+"</b>"
-    +'<div style="height:64px"></div>'
-    +'<div style="border-top:1.5px solid #43503e;padding-top:5px;font-weight:bold">'+esc(s[1])+"</div>"
-    +'<div style="font-size:9pt;color:#5d6b58">'+esc(s[2])+"</div></td>"}).join("")
-  +"</tr></table>";
- var foot='<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;border-top:1px solid #dfe4da;margin-top:28px"><tr>'
-  +'<td style="padding-top:8px;font-size:8pt;color:#75816f">'+esc(r.foot)+"</td>"
-  +'<td align="center" style="padding-top:8px;font-size:8pt;color:#75816f">'+esc(r.footCenter)+"</td>"
-  +'<td align="right" style="padding-top:8px;font-size:8pt;color:#75816f">Desain A · Formal Kop Hijau</td></tr></table>';
- var lamp='<br clear="all" style="page-break-before:always">'
-  +wordKop(r)+wordTitle("Lampiran","Dokumentasi Foto","Foto pendukung laporan dengan keterangan.")
-  +(r.photos.length?r.photos.map(function(p){
-     return'<p style="margin:0 0 6px"><img src="'+p.src+'" style="width:100%;max-width:640px;border:1px solid #cdd8c4;padding:5px" alt="'+esc(p.title)+'"></p>'
-     +'<p style="font-size:9.5pt;line-height:1.5;color:#3c4738;margin:0 0 20px"><b style="color:#1c2419">'+esc(p.title)+"</b> "+esc(p.text)+"</p>"}).join("")
-    :'<h2 style="font-family:Georgia,serif;font-size:14pt;color:#123c24;border-bottom:2px solid #c19a3d;padding-bottom:4px">Lampiran Foto</h2>'
-     +'<p style="font-size:10.5pt;line-height:1.6">'+esc(r.lampiranNote)+"</p>")
-  +foot;
- return wordKop(r)+wordTitle(r.kicker,r.title,r.subtitle)+wordIdent(r.ident)+kpi
-  +r.sections.map(wordSection).join("")+sign+foot+lamp;
+function dxFootTable(r){
+ return dxTable([[
+  {paras:[dxPara(dxRun(r.foot,{sz:16,color:"75816F"}),{after:0,line:276})]},
+  {paras:[dxPara(dxRun(r.footCenter,{sz:16,color:"75816F"}),{align:"center",after:0,line:276})]},
+  {paras:[dxPara(dxRun("Desain A · Formal Kop Hijau",{sz:16,color:"75816F"}),{align:"right",after:0,line:276})]}
+ ]],[Math.round(DX_CW*0.4),Math.round(DX_CW*0.3),DX_CW-Math.round(DX_CW*0.4)-Math.round(DX_CW*0.3)],
+ {cellMar:{top:110,left:0,bottom:0,right:0},
+  borders:{top:["single",4,"DFE4DA"],left:["nil",0,"auto"],bottom:["nil",0,"auto"],
+   right:["nil",0,"auto"],insideH:["nil",0,"auto"],insideV:["nil",0,"auto"]}});
 }
-function wordBlob(bodyHtml){
- return new Blob(["<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'>"
-  +"<style>@page{size:A4;margin:16mm 15mm}body{font-family:Calibri,Arial,sans-serif;color:#1c2419}</style></head><body>"
-  +bodyHtml+"</body></html>"],{type:"application/msword"});
+function docxReport(r){
+ var doc=buatDocx(r.title);
+ doc.body.push(dxKopTable(r));
+ dxTitleBlock(doc,r.kicker,r.title,r.subtitle);
+ doc.body.push(dxIdentTable(r.ident));
+ var kpiW=Math.floor(DX_CW/4);
+ doc.body.push(dxTable([r.kpi.map(function(k){
+   return{valign:"center",paras:[
+    dxPara(dxRun(k[0],{b:true,sz:38,color:"14532D"}),{align:"center",after:60,line:276}),
+    dxPara(dxRun(k[1],{b:true,caps:true,sz:16,color:"5D6B58",spacing:20}),
+     {align:"center",after:0,line:276})]};
+  })],[kpiW,kpiW,kpiW,DX_CW-3*kpiW],
+  {cellMar:{top:160,left:90,bottom:160,right:90},
+   borders:{top:["single",18,"14532D"],left:["nil",0,"auto"],bottom:["single",6,"CDD8C4"],
+    right:["nil",0,"auto"],insideH:["nil",0,"auto"],insideV:["single",4,"DFE7D6"]}}));
+ r.sections.forEach(function(s){dxSection(doc,s)});
+ var signW=Math.floor(DX_CW/2);
+ doc.body.push(dxTable([r.sign.map(function(s,i){
+   return{valign:"top",paras:[
+    dxPara(dxRun(i===0?r.signPlace:" ",{sz:21}),{after:30,line:300}),
+    dxPara(dxRun(s[0],{b:true,sz:21}),{after:960,line:300}),
+    dxPara(dxRun(s[1],{b:true,sz:21}),
+     {after:30,line:300,pBdr:'<w:top w:val="single" w:sz="9" w:space="4" w:color="43503E"/>'}),
+    dxPara(dxRun(s[2],{sz:18,color:"5D6B58"}),{after:0,line:276})]};
+  })],[signW,DX_CW-signW],
+  {cellMar:{top:240,left:0,bottom:0,right:420},
+   borders:{top:["nil",0,"auto"],left:["nil",0,"auto"],bottom:["nil",0,"auto"],
+    right:["nil",0,"auto"],insideH:["nil",0,"auto"],insideV:["nil",0,"auto"]}}));
+ doc.body.push(dxPara("",{before:240,after:0}));
+ doc.body.push(dxFootTable(r));
+ /* Lampiran foto, halaman baru seperti laporan lama */
+ doc.body.push(dxPara("",{pageBreakBefore:true,after:0}));
+ doc.body.push(dxKopTable(r));
+ dxTitleBlock(doc,"Lampiran","Dokumentasi Foto","Foto pendukung laporan dengan keterangan.");
+ if(r.photos.length){
+  r.photos.forEach(function(p){
+   var img=doc.addImage(p.src);
+   if(img){
+    doc.body.push(doc.imagePara(img,Math.min(DX_CW,9600),
+     {after:90,maxHeightEmu:5200000}));
+   }else{
+    doc.body.push(dxPara(dxRun("Foto tidak dapat disematkan pada Word — lihat pratinjau atau PDF.",
+     {i:true,sz:19,color:"5D6B58"}),{align:"center",after:90,line:300}));
+   }
+   doc.body.push(dxPara(
+    dxRun(p.title+" ",{b:true,sz:19,color:"1C2419"})+dxRun(p.text,{sz:19,color:"3C4738"}),
+    {after:300,line:360}));
+  });
+ }else{
+  doc.body.push(dxPara(dxRun("Lampiran Foto",{b:true,sz:28,color:"123C24",font:"Georgia"}),
+   {before:330,after:150,line:300,keepNext:true,
+    pBdr:'<w:bottom w:val="single" w:sz="12" w:space="4" w:color="C19A3D"/>'}));
+  doc.body.push(dxPara(dxRun(r.lampiranNote,{sz:21}),{after:0,line:384}));
+ }
+ doc.body.push(dxPara("",{before:240,after:0}));
+ doc.body.push(dxFootTable(r));
+ return doc;
 }
+function docxBytesReport(r){return docxReport(r).build({top:907,right:850,bottom:907,left:850})}
+function docxBlobReport(r){return new Blob([docxBytesReport(r)],{type:DOCX_MIME})}
 function slugName(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"notulensi"}
-async function exportMinuteWord(id){await siapkanDataUrlBerkas();var r=reportFor("minute",id);if(!r)return;download("notulensi-"+slugName(r.title)+".doc",wordBlob(renderReportWord(r)));addLog("Ekspor","Ekspor Word notulensi","Notulensi \""+r.title+"\" diunduh sebagai Word (Desain A).");toast("Word notulensi (Desain A) diunduh.")}
-async function exportAllWord(){await siapkanDataUrlBerkas();download("rekap-dokumen-notulensi.doc",wordBlob(renderReportWord(buildAllReport())));addLog("Ekspor","Ekspor Word rekap","Rekap dokumen dan notulensi diunduh sebagai Word (Desain A).");toast("Word rekap (Desain A) diunduh.")}
+async function exportMinuteWord(id){await siapkanDataUrlBerkas();var r=reportFor("minute",id);if(!r)return;download("notulensi-"+slugName(r.title)+".docx",docxBlobReport(r));addLog("Ekspor","Ekspor Word notulensi","Notulensi \""+r.title+"\" diunduh sebagai Word .docx (Desain A).");toast("Word notulensi (Desain A) diunduh.")}
+async function exportAllWord(){await siapkanDataUrlBerkas();download("rekap-dokumen-notulensi.docx",docxBlobReport(buildAllReport()));addLog("Ekspor","Ekspor Word rekap","Rekap dokumen dan notulensi diunduh sebagai Word .docx (Desain A).");toast("Word rekap (Desain A) diunduh.")}
 
 /* ---------- PDF Desain A: kop hijau, serif, tabel berheader hijau ---------- */
 function base64Bytes(b64){
@@ -2579,7 +2991,7 @@ function crc32(bytes){
  if(!CRC_TABLE){CRC_TABLE=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRC_TABLE[n]=c>>>0}}
  var crc=0xFFFFFFFF;for(var i=0;i<bytes.length;i++)crc=CRC_TABLE[(crc^bytes[i])&0xFF]^(crc>>>8);return (crc^0xFFFFFFFF)>>>0;
 }
-function makeZip(files){
+function makeZipBytes(files){
  var enc=new TextEncoder(),chunks=[],central=[],offset=0;
  files.forEach(function(f){
    var name=enc.encode(f.name),data=typeof f.data==="string"?enc.encode(f.data):f.data,crc=crc32(data);
@@ -2598,7 +3010,14 @@ function makeZip(files){
  var end=new DataView(new ArrayBuffer(22));
  end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);
  end.setUint32(12,centralSize,true);end.setUint32(16,offset,true);
- return new Blob(chunks.concat(central,[new Uint8Array(end.buffer)]),{type:"application/zip"});
+ var semua=chunks.concat(central,[new Uint8Array(end.buffer)]);
+ var total=semua.reduce(function(s,c){return s+c.length},0);
+ var hasil=new Uint8Array(total),pos=0;
+ semua.forEach(function(c){hasil.set(c,pos);pos+=c.length});
+ return hasil;
+}
+function makeZip(files){
+ return new Blob([makeZipBytes(files)],{type:"application/zip"});
 }
 function checksum(str){var h=0;for(var i=0;i<str.length;i++){h=(h*31+str.charCodeAt(i))>>>0}return h.toString(16)}
 async function backupPayload(){
@@ -2624,9 +3043,9 @@ async function buildZipFiles(){
  var pdfBlob=await makeReportPDF(report);
  var pdfBytes=new Uint8Array(await pdfBlob.arrayBuffer());
  var files=[
-  {name:"README.txt",data:"Paket Dokumen dan Notulensi v"+VERSION+" — Laporan Desain A (Formal Kop Hijau)\nDiunduh "+new Date().toLocaleString("id-ID")+"\n\nIsi:\n- laporan-dokumen-notulensi.pdf : rekap laporan Desain A siap kirim/cetak\n- laporan-dokumen-notulensi.doc : rekap laporan Desain A format Word\n- backup.json : backup terpadu termasuk lampiran/foto (impor kembali di menu Lainnya)\n- daftar-dokumen.csv\n- tindak-lanjut.csv\n- daftar-surat-kerja.csv\n- lampiran/ : berkas lampiran dokumen dan foto bukti asli (bila ada)\n"},
+  {name:"README.txt",data:"Paket Dokumen dan Notulensi v"+VERSION+" — Laporan Desain A (Formal Kop Hijau)\nDiunduh "+new Date().toLocaleString("id-ID")+"\n\nIsi:\n- laporan-dokumen-notulensi.pdf : rekap laporan Desain A siap kirim/cetak\n- laporan-dokumen-notulensi.docx : rekap laporan Desain A format Word (.docx)\n- backup.json : backup terpadu termasuk lampiran/foto (impor kembali di menu Lainnya)\n- daftar-dokumen.csv\n- tindak-lanjut.csv\n- daftar-surat-kerja.csv\n- lampiran/ : berkas lampiran dokumen dan foto bukti asli (bila ada)\n"},
   {name:"laporan-dokumen-notulensi.pdf",data:pdfBytes},
-  {name:"laporan-dokumen-notulensi.doc",data:"<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><style>@page{size:A4;margin:16mm 15mm}body{font-family:Calibri,Arial,sans-serif;color:#1c2419}</style></head><body>"+renderReportWord(report)+"</body></html>"},
+  {name:"laporan-dokumen-notulensi.docx",data:docxBytesReport(report)},
   {name:"backup.json",data:JSON.stringify(await backupPayload(),null,2)},
   {name:"daftar-dokumen.csv",data:"\ufeff"+docsCSV()},
   {name:"tindak-lanjut.csv",data:"\ufeff"+actionsCSV()},
