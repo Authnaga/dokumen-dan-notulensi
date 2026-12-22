@@ -191,7 +191,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
  <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
  <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC…" aria-label="Pencarian global"></div>
- <div class="ver"><span class="badge">v1.2.6</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
+ <div class="ver"><span class="badge">v1.2.7</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
 </div></header>
 
 <div class="layout">
@@ -206,7 +206,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
 
 <script>
 "use strict";
-var VERSION="1.2.6", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
+var VERSION="1.2.7", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -218,7 +218,7 @@ function daysTo(s){if(!s)return 999;return Math.round((new Date(s+"T00:00:00")-n
 function toast(msg){var t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show")},2800)}
 
 function emptyState(){
- return {docs:[],minutes:[],actions:[],checklist:{},meta:{lastBackup:"",lastCheck:""}};
+ return {docs:[],minutes:[],actions:[],checklist:{},tombstones:[],meta:{lastBackup:"",lastCheck:""}};
 }
 var state;
 try{
@@ -246,9 +246,26 @@ try{
   if(!Array.isArray(state.minutes))state.minutes=[];
   if(!Array.isArray(state.actions))state.actions=[];
   if(!state.checklist||typeof state.checklist!=="object")state.checklist={};
+  if(!Array.isArray(state.tombstones))state.tombstones=[];
   if(!state.meta||typeof state.meta!=="object")state.meta={lastBackup:"",lastCheck:""};
  }
 }catch(e){state=emptyState()}
+/* ---------- Terima Update: updatedAt + tombstone ----------
+   Setiap entitas (dokumen/notulensi/tindak lanjut) mencatat
+   updatedAt saat dibuat/diubah (termasuk ganti lampiran/foto,
+   arsip, ubah status). Data lama tanpa updatedAt dibiarkan kosong
+   (tidak dicap sekarang) supaya tidak mengalahkan versi file yang
+   lebih baru; konflik tanpa waktu tidak menimpa diam-diam —
+   ditampilkan di pratinjau untuk dicek/dicentang manual.
+   Hapus mencatat tombstone {kind,id,deletedAt,title} yang ikut
+   backup, supaya penghapusan ikut menyebar saat gabung. */
+function capWaktu(x){if(x)x.updatedAt=new Date().toISOString()}
+function waktuEntitas(x){return (x&&typeof x.updatedAt==="string"&&x.updatedAt)?x.updatedAt:""}
+function catatTombstone(kind,id,title){
+ if(!Array.isArray(state.tombstones))state.tombstones=[];
+ state.tombstones=state.tombstones.filter(function(t){return !(t.kind===kind&&t.id===id)});
+ state.tombstones.push({kind:kind,id:id,deletedAt:new Date().toISOString(),title:title||""});
+}
 function save(){
  /* Guard simpan pusat: sesi "lihat saja" tidak pernah menulis data bersama.
     Saat startup authStore belum terbentuk, simpan awal tetap jalan. */
@@ -977,7 +994,7 @@ var CHECKS=[
  ["pengingat","Pengingat lewat target","Item melewati target tampil merah di Dashboard."],
  ["arsip","Arsip per periode","Arsipkan lalu pulihkan dokumen/notulensi."],
  ["ekspor","Ekspor PDF/Word/ZIP","File terunduh dan bisa dibuka di HP/komputer."],
- ["backup","Backup & pulihkan","Unduh backup JSON lalu impor kembali tanpa dobel."],
+ ["backup","Backup & Terima Update","Unduh backup JSON lalu impor: pratinjau gabung tambah/perbarui/tetap/hapus, atau timpa semua."],
  ["offline","Mode offline / PWA","Setelah terpasang, aplikasi terbuka tanpa internet."],
  ["login-log","Login, Info Login & Log","Login admin, login gagal tercatat tanpa password, Kelola Pengguna, ekspor/hapus log."]
 ];
@@ -990,11 +1007,11 @@ function vLainnya(){
  +(canAdmin()?'<button class="btn soft" onclick="goView(\'kelolaPengguna\')">Kelola Pengguna</button>':"")
  +'<button class="btn danger" onclick="doLogout()">Keluar</button></div></div>' 
  +'<div class="grid2"><div>'
- +'<div class="card"><h3>Backup Terpadu</h3><p class="sub">Satu file JSON berisi dokumen, notulensi, tindak lanjut, checklist, dan lampiran/foto dari gudang berkas, lengkap dengan checksum untuk verifikasi saat impor.'+(state.meta.lastBackup?"<br>Backup terakhir: <b>"+esc(state.meta.lastBackup)+"</b>":"")+'</p><div class="row">'
+ +'<div class="card"><h3>Backup Terpadu &amp; Terima Update</h3><p class="sub">Satu file JSON berisi dokumen, notulensi, tindak lanjut, checklist, catatan hapus, dan lampiran/foto dari gudang berkas, lengkap dengan checksum. Impor menampilkan pratinjau gabung dulu: data baru ditambah, yang sama diperbarui menurut terakhir diubah, yang cuma di perangkat ini tetap, yang sudah dihapus di file ikut terhapus — atau pilih Timpa Semua cara lama.'+(state.meta.lastBackup?"<br>Backup terakhir: <b>"+esc(state.meta.lastBackup)+"</b>":"")+'</p><div class="row">'
  +'<button class="btn" onclick="exportBackup()">Unduh Backup JSON</button>'
  +(canEdit()?'<button class="btn soft" onclick="document.getElementById(\'importFile\').click()">Impor / Pulihkan</button>':'<span class="meta">Impor/pulihkan hanya untuk hak bisa edit.</span>')
  +'</div>'
- +'<div id="importPreview"></div></div>'
+ +'<div id="importPreview">'+(typeof pendingImport!=="undefined"&&pendingImport?pratinjauImporHTML():"")+'</div></div>'
  +'<div class="card"><h3>Versi &amp; Update</h3><p class="sub">Dokumen dan Notulensi v'+VERSION+' — login lokal seperti AgroCore, data tersimpan lokal di perangkat ini.'+(state.meta.lastCheck?"<br>Cek update terakhir: "+esc(state.meta.lastCheck):"")+'</p><div class="row"><button class="btn soft" onclick="checkUpdate()">Cek Update</button></div><div id="updateResult" style="margin-top:10px"></div></div>'
  +'<div class="card"><h3>Reset Data</h3><p class="sub">Reset kosong menghapus semua data dokumen/notulensi di perangkat ini. Akun login, sesi, dan log aktivitas tetap ada. Backup dulu bila masih diperlukan.</p><div class="row">'
  +(canAdmin()?'<button class="btn danger" onclick="confirmReset()">Reset Kosongkan Semua</button>':'<span class="meta">Reset hanya bisa dilakukan admin utama.</span>')
@@ -1084,6 +1101,7 @@ async function saveDoc(id){
   d.fileData="";
   await pasangBerkasDoc(d,pendingFile.blob,pendingFile.name,pendingFile.tipe);
  }
+ capWaktu(d);
  save();addLog("Data",id?"Dokumen diedit":"Dokumen ditambah","Dokumen \""+title+"\" ("+data.cat+") "+(id?"diperbarui.":"ditambahkan."));closeModal();view="dokumen";render();toast("Dokumen tersimpan.");
 }
 var topicCount=0;
@@ -1116,8 +1134,10 @@ function saveMinute(id){
  });
  if(!topics.length){toast("Isi minimal satu topik pembahasan.");return}
  var data={title:title,date:$("#f_date").value||today(),place:$("#f_place").value.trim(),participants:$("#f_part").value.trim(),agenda:$("#f_agenda").value.trim(),topics:topics};
- if(id)Object.assign(state.minutes.find(function(x){return x.id===id}),data);
- else{data.id=uid("NOT");data.archived=false;state.minutes.unshift(data)}
+ var mSimpan;
+ if(id){mSimpan=state.minutes.find(function(x){return x.id===id});Object.assign(mSimpan,data)}
+ else{data.id=uid("NOT");data.archived=false;state.minutes.unshift(data);mSimpan=data}
+ capWaktu(mSimpan);
  save();addLog("Data",id?"Notulensi diedit":"Notulensi dibuat","Notulensi \""+title+"\" dengan "+topics.length+" topik "+(id?"diperbarui.":"dibuat."));closeModal();view="notulensi";detailMinute=data.id||id;render();toast("Notulensi tersimpan.");
 }
 function openActionForm(id,minuteId){
@@ -1152,18 +1172,19 @@ async function saveAction(id){
   a.photo="";
   await pasangFotoAction(a,pendingFile.blob,pendingFile.name,pendingFile.tipe);
  }
+ capWaktu(a);
  save();addLog("Data",id?"Tindak lanjut diedit":"Tindak lanjut ditambah","Tindak lanjut \""+title+"\" (PIC "+pic+", target "+fmtDate(target)+") "+(id?"diperbarui.":"ditambahkan."));closeModal();render();toast("Tindak lanjut tersimpan.");
 }
 function showMinute(id){view="notulensi";detailMinute=id;render();window.scrollTo(0,0)}
-function setActionStatus(id,s){if(!requireEdit("mengubah status tindak lanjut"))return;var a=state.actions.find(function(x){return x.id===id});a.status=s;save();addLog("Data","Status tindak lanjut diubah","Tindak lanjut \""+a.title+"\" (PIC "+a.pic+") menjadi "+s+".");render();toast(s==="Selesai"?"Tindak lanjut ditandai selesai.":"Status diperbarui: "+s)}
-function toggleArchive(kind,id){if(!requireEdit("mengarsipkan/memulihkan data"))return;var x=state[kind].find(function(i){return i.id===id});x.archived=!x.archived;save();addLog("Data",x.archived?"Diarsipkan":"Dipulihkan dari arsip",(kind==="docs"?"Dokumen":"Notulensi")+" \""+x.title+"\" "+(x.archived?"dipindahkan ke arsip per periode.":"dipulihkan dari arsip."));render();toast(x.archived?"Dipindahkan ke Arsip per Periode.":"Dipulihkan dari arsip.")}
+function setActionStatus(id,s){if(!requireEdit("mengubah status tindak lanjut"))return;var a=state.actions.find(function(x){return x.id===id});a.status=s;capWaktu(a);save();addLog("Data","Status tindak lanjut diubah","Tindak lanjut \""+a.title+"\" (PIC "+a.pic+") menjadi "+s+".");render();toast(s==="Selesai"?"Tindak lanjut ditandai selesai.":"Status diperbarui: "+s)}
+function toggleArchive(kind,id){if(!requireEdit("mengarsipkan/memulihkan data"))return;var x=state[kind].find(function(i){return i.id===id});x.archived=!x.archived;capWaktu(x);save();addLog("Data",x.archived?"Diarsipkan":"Dipulihkan dari arsip",(kind==="docs"?"Dokumen":"Notulensi")+" \""+x.title+"\" "+(x.archived?"dipindahkan ke arsip per periode.":"dipulihkan dari arsip."));render();toast(x.archived?"Dipindahkan ke Arsip per Periode.":"Dipulihkan dari arsip.")}
 function confirmBox(title,body,btnLabel,fnName){
  openModal(formHead(title)+'<p style="line-height:1.65">'+body+'</p><div class="row" style="margin-top:16px"><button class="btn danger" onclick="'+fnName+'()">'+btnLabel+'</button><button class="btn ghost" onclick="closeModal()">Batal</button></div>');
 }
 var pendingDelete=null;
-function delDoc(id){if(!requireAdmin("menghapus dokumen"))return;pendingDelete=function(){if(!requireAdmin("menghapus dokumen"))return;var x=state.docs.find(function(y){return y.id===id});state.docs=state.docs.filter(function(y){return y.id!==id});save();hapusBerkasDoc(id);addLog("Data","Dokumen dihapus","Dokumen \""+(x?x.title:id)+"\" dihapus.");closeModal();render();toast("Dokumen dihapus.")};confirmBox("Hapus Dokumen?","Dokumen ini akan dihapus dari perangkat. Tindakan ini tidak bisa dibatalkan.","Ya, Hapus","runPendingDelete")}
-function delMinute(id){if(!requireAdmin("menghapus notulensi"))return;pendingDelete=function(){if(!requireAdmin("menghapus notulensi"))return;var xm=state.minutes.find(function(y){return y.id===id});state.minutes=state.minutes.filter(function(x){return x.id!==id});addLog("Data","Notulensi dihapus","Notulensi \""+(xm?xm.title:id)+"\" dihapus.");state.actions.forEach(function(a){if(a.minuteId===id)a.minuteId=""});detailMinute=null;save();closeModal();render();toast("Notulensi dihapus.")};confirmBox("Hapus Notulensi?","Notulensi dihapus. Tindak lanjut terkait tetap ada tanpa tautan notulensi.","Ya, Hapus","runPendingDelete")}
-function delAction(id){if(!requireAdmin("menghapus tindak lanjut"))return;pendingDelete=function(){if(!requireAdmin("menghapus tindak lanjut"))return;var x=state.actions.find(function(y){return y.id===id});state.actions=state.actions.filter(function(y){return y.id!==id});save();hapusFotoAction(id);addLog("Data","Tindak lanjut dihapus","Tindak lanjut \""+(x?x.title:id)+"\" dihapus.");closeModal();render();toast("Tindak lanjut dihapus.")};confirmBox("Hapus Tindak Lanjut?","Item tindak lanjut ini akan dihapus dari perangkat.","Ya, Hapus","runPendingDelete")}
+function delDoc(id){if(!requireAdmin("menghapus dokumen"))return;pendingDelete=function(){if(!requireAdmin("menghapus dokumen"))return;var x=state.docs.find(function(y){return y.id===id});state.docs=state.docs.filter(function(y){return y.id!==id});catatTombstone("docs",id,x?x.title:"");save();hapusBerkasDoc(id);addLog("Data","Dokumen dihapus","Dokumen \""+(x?x.title:id)+"\" dihapus.");closeModal();render();toast("Dokumen dihapus.")};confirmBox("Hapus Dokumen?","Dokumen ini akan dihapus dari perangkat. Tindakan ini tidak bisa dibatalkan.","Ya, Hapus","runPendingDelete")}
+function delMinute(id){if(!requireAdmin("menghapus notulensi"))return;pendingDelete=function(){if(!requireAdmin("menghapus notulensi"))return;var xm=state.minutes.find(function(y){return y.id===id});state.minutes=state.minutes.filter(function(x){return x.id!==id});catatTombstone("minutes",id,xm?xm.title:"");addLog("Data","Notulensi dihapus","Notulensi \""+(xm?xm.title:id)+"\" dihapus.");state.actions.forEach(function(a){if(a.minuteId===id)a.minuteId=""});detailMinute=null;save();closeModal();render();toast("Notulensi dihapus.")};confirmBox("Hapus Notulensi?","Notulensi dihapus. Tindak lanjut terkait tetap ada tanpa tautan notulensi.","Ya, Hapus","runPendingDelete")}
+function delAction(id){if(!requireAdmin("menghapus tindak lanjut"))return;pendingDelete=function(){if(!requireAdmin("menghapus tindak lanjut"))return;var x=state.actions.find(function(y){return y.id===id});state.actions=state.actions.filter(function(y){return y.id!==id});catatTombstone("actions",id,x?x.title:"");save();hapusFotoAction(id);addLog("Data","Tindak lanjut dihapus","Tindak lanjut \""+(x?x.title:id)+"\" dihapus.");closeModal();render();toast("Tindak lanjut dihapus.")};confirmBox("Hapus Tindak Lanjut?","Item tindak lanjut ini akan dihapus dari perangkat.","Ya, Hapus","runPendingDelete")}
 function runPendingDelete(){if(pendingDelete)pendingDelete();pendingDelete=null}
 function confirmReset(){if(!requireAdmin("mereset data"))return;confirmBox("Reset Kosongkan Semua?","Semua dokumen, notulensi, tindak lanjut, dan checklist di perangkat ini akan dihapus menjadi kosong. Akun login dan log aktivitas tetap ada. Unduh backup dulu bila masih diperlukan.","Ya, Reset Kosong","doReset")}
 function doReset(){if(!requireAdmin("mereset data"))return;state.docs.forEach(function(d){if(d.fileUrl)try{URL.revokeObjectURL(d.fileUrl)}catch(e){}});state.actions.forEach(function(a){if(a.photoUrl)try{URL.revokeObjectURL(a.photoUrl)}catch(e){}});state=emptyState();save();hapusSemuaBerkas();addLog("Sistem","Reset data","Semua dokumen, notulensi, tindak lanjut, dan checklist dikosongkan. Akun login dan log tetap ada.");closeModal();view="dashboard";render();toast("Data dikosongkan. Mulai dari nol.")}
@@ -2037,9 +2058,11 @@ function makeZip(files){
 function checksum(str){var h=0;for(var i=0;i<str.length;i++){h=(h*31+str.charCodeAt(i))>>>0}return h.toString(16)}
 async function backupPayload(){
  await siapkanDataUrlBerkas();
- var docs=state.docs.map(function(d){return{id:d.id,title:d.title,cat:d.cat,date:d.date,desc:d.desc,fileName:d.fileName||"",fileData:safeDataUrl(d.fileData),fileTipe:d.fileTipe||"",fileUkuran:d.fileUkuran||0,archived:!!d.archived}});
- var actions=state.actions.map(function(a){return{id:a.id,title:a.title,minuteId:a.minuteId,pic:a.pic,target:a.target,status:a.status,priority:a.priority,note:a.note,photo:safeImg(a.photo),photoName:a.photoName||"",photoTipe:a.photoTipe||"",photoUkuran:a.photoUkuran||0}});
- var core=JSON.stringify({docs:docs,minutes:state.minutes,actions:actions,checklist:state.checklist});
+ var docs=state.docs.map(function(d){return{id:d.id,title:d.title,cat:d.cat,date:d.date,desc:d.desc,fileName:d.fileName||"",fileData:safeDataUrl(d.fileData),fileTipe:d.fileTipe||"",fileUkuran:d.fileUkuran||0,archived:!!d.archived,updatedAt:waktuEntitas(d)}});
+ var minutes=state.minutes.map(function(m){return{id:m.id,title:m.title,date:m.date,place:m.place,participants:m.participants,agenda:m.agenda,archived:!!m.archived,topics:(Array.isArray(m.topics)?m.topics:[]).map(function(t){return{title:t.title||"",discuss:t.discuss||"",decision:t.decision||""}}),updatedAt:waktuEntitas(m)}});
+ var actions=state.actions.map(function(a){return{id:a.id,title:a.title,minuteId:a.minuteId,pic:a.pic,target:a.target,status:a.status,priority:a.priority,note:a.note,photo:safeImg(a.photo),photoName:a.photoName||"",photoTipe:a.photoTipe||"",photoUkuran:a.photoUkuran||0,updatedAt:waktuEntitas(a)}});
+ var tombstones=(Array.isArray(state.tombstones)?state.tombstones:[]).map(function(t){return{kind:t.kind,id:t.id,deletedAt:t.deletedAt,title:t.title||""}});
+ var core=JSON.stringify({docs:docs,minutes:minutes,actions:actions,checklist:state.checklist,tombstones:tombstones});
  return {app:"dokumen-dan-notulensi",version:VERSION,exportedAt:new Date().toISOString(),checksum:checksum(core),data:JSON.parse(core)};
 }
 async function exportBackup(){
@@ -2069,7 +2092,19 @@ async function exportZip(){
  download("paket-dokumen-notulensi-"+today()+".zip",makeZip(await buildZipFiles()));addLog("Ekspor","Ekspor paket ZIP","Paket ZIP lengkap (laporan Desain A, backup, CSV) diunduh.");
  toast("Paket ZIP (laporan Desain A) diunduh.");
 }
-var pendingImport=null;
+/* ================== TERIMA UPDATE: RESTORE GABUNG ==================
+   Impor backup tidak langsung menimpa. Pratinjau dulu:
+   + baru ditambah; sama tapi beda diperbarui menurut updatedAt
+   terakhir (lampiran/foto ikut versi pemenang); cuma di perangkat
+   ini tetap; yang dihapus di file (tombstone) ikut terhapus dan
+   berkasnya dibersihkan dari gudang. Versi lama tanpa updatedAt
+   tidak menimpa diam-diam: bila tidak bisa dipastikan mana lebih
+   baru, masuk daftar konflik yang bisa dicek/dicentang manual
+   (bawaan: versi perangkat ini dipertahankan). Pilihan lain:
+   "Timpa Semua (cara lama)" dan "Batal". Backup lama (termasuk
+   format gambar-saja tanpa fileTipe/tombstone/updatedAt) tetap
+   diterima. */
+var pendingImport=null,pendingChecksumOk=null;
 $("#importFile").addEventListener("change",function(){
  var f=this.files[0];this.value="";if(!f)return;
  if(!requireEdit("mengimpor/memulihkan data"))return;
@@ -2078,12 +2113,11 @@ $("#importFile").addEventListener("change",function(){
    try{
      var p=JSON.parse(r.result);
      if(p.app!=="dokumen-dan-notulensi"||!p.data)throw new Error("format");
-     var ok=checksum(JSON.stringify(p.data))===p.checksum;
+     pendingChecksumOk=checksum(JSON.stringify(p.data))===p.checksum;
      pendingImport=sanitizeImport(p.data);
      var el=$("#importPreview");
-     if(el)el.innerHTML='<div class="note" style="margin-top:12px"><b>Pratinjau impor</b><br>'+pendingImport.docs.length+" dokumen, "+pendingImport.minutes.length+" notulensi, "+pendingImport.actions.length+" tindak lanjut.<br>Checksum: "+(ok?"<b>valid ✓</b>":"<b>tidak cocok ⚠</b>")+'<br><br><button class="btn sm" onclick="applyImport()">Pulihkan Data Ini</button> <button class="btn ghost sm" onclick="pendingImport=null;render()">Batal</button></div>';
-     else toast("Backup terbaca. Buka menu Lainnya untuk memulihkan.");
-     applyAksesUI();
+     if(el){el.innerHTML=pratinjauImporHTML();applyAksesUI();}
+     else toast("Backup terbaca. Buka menu Lainnya untuk menerima update.");
    }catch(e){toast("File backup tidak valid untuk aplikasi ini.")}
  };
  r.readAsText(f);
@@ -2093,20 +2127,218 @@ function sanitizeImport(data){
  var idMap={};
  function cleanId(id,prefix){ if(typeof id==="string"&&/^[A-Za-z0-9-]{1,60}$/.test(id))return id; var n=uid(prefix); idMap[id]=n; return n; }
  function str(v){return typeof v==="string"?v:""}
- var docs=(Array.isArray(data.docs)?data.docs:[]).map(function(d){return{id:cleanId(d.id,"DOC"),title:str(d.title),cat:str(d.cat)||"Lainnya",date:/^\d{4}-\d{2}-\d{2}$/.test(d.date)?d.date:today(),desc:str(d.desc),fileName:str(d.fileName),fileData:safeDataUrl(d.fileData),fileTipe:str(d.fileTipe),fileUkuran:+d.fileUkuran||0,archived:!!d.archived}});
- var minutes=(Array.isArray(data.minutes)?data.minutes:[]).map(function(m){return{id:cleanId(m.id,"NOT"),title:str(m.title),date:/^\d{4}-\d{2}-\d{2}$/.test(m.date)?m.date:today(),place:str(m.place),participants:str(m.participants),agenda:str(m.agenda),archived:!!m.archived,topics:(Array.isArray(m.topics)?m.topics:[]).map(function(t){return{title:str(t.title),discuss:str(t.discuss),decision:str(t.decision)}})}});
- var minuteIds={}; minutes.forEach(function(m){minuteIds[m.id]=1});
- var actions=(Array.isArray(data.actions)?data.actions:[]).map(function(a){var mid=idMap[a.minuteId]||a.minuteId;return{id:cleanId(a.id,"TL"),title:str(a.title),minuteId:minuteIds[mid]?mid:"",pic:str(a.pic),target:/^\d{4}-\d{2}-\d{2}$/.test(a.target)?a.target:today(),status:["Belum","Diproses","Selesai"].indexOf(a.status)>-1?a.status:"Belum",priority:["Tinggi","Sedang","Rendah"].indexOf(a.priority)>-1?a.priority:"Sedang",note:str(a.note),photo:safeImg(a.photo),photoName:str(a.photoName),photoTipe:str(a.photoTipe),photoUkuran:+a.photoUkuran||0}});
+ function waktu(v){return (typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/.test(v))?v:""}
+ function dedupe(arr){var seen={},out=[];arr.forEach(function(x){if(seen[x.id]){out[seen[x.id]-1]=x}else{seen[x.id]=out.length+1;out.push(x)}});return out}
+ var docs=dedupe((Array.isArray(data.docs)?data.docs:[]).map(function(d){return{id:cleanId(d.id,"DOC"),title:str(d.title),cat:str(d.cat)||"Lainnya",date:/^\d{4}-\d{2}-\d{2}$/.test(d.date)?d.date:today(),desc:str(d.desc),fileName:str(d.fileName),fileData:safeDataUrl(d.fileData),fileTipe:str(d.fileTipe),fileUkuran:+d.fileUkuran||0,archived:!!d.archived,updatedAt:waktu(d.updatedAt)}}));
+ var minutes=dedupe((Array.isArray(data.minutes)?data.minutes:[]).map(function(m){return{id:cleanId(m.id,"NOT"),title:str(m.title),date:/^\d{4}-\d{2}-\d{2}$/.test(m.date)?m.date:today(),place:str(m.place),participants:str(m.participants),agenda:str(m.agenda),archived:!!m.archived,topics:(Array.isArray(m.topics)?m.topics:[]).map(function(t){return{title:str(t.title),discuss:str(t.discuss),decision:str(t.decision)}}),updatedAt:waktu(m.updatedAt)}}));
+ var actions=dedupe((Array.isArray(data.actions)?data.actions:[]).map(function(a){var mid=idMap[a.minuteId]||a.minuteId;return{id:cleanId(a.id,"TL"),title:str(a.title),minuteId:(typeof mid==="string"&&/^[A-Za-z0-9-]{1,60}$/.test(mid))?mid:"",pic:str(a.pic),target:/^\d{4}-\d{2}-\d{2}$/.test(a.target)?a.target:today(),status:["Belum","Diproses","Selesai"].indexOf(a.status)>-1?a.status:"Belum",priority:["Tinggi","Sedang","Rendah"].indexOf(a.priority)>-1?a.priority:"Sedang",note:str(a.note),photo:safeImg(a.photo),photoName:str(a.photoName),photoTipe:str(a.photoTipe),photoUkuran:+a.photoUkuran||0,updatedAt:waktu(a.updatedAt)}}));
  var checklist={}; if(data.checklist&&typeof data.checklist==="object"){Object.keys(data.checklist).forEach(function(k){if(/^[a-z-]+$/.test(k)&&["Belum diuji","Lulus","Gagal"].indexOf(data.checklist[k])>-1)checklist[k]=data.checklist[k]})}
- return {docs:docs,minutes:minutes,actions:actions,checklist:checklist};
+ /* Tombstone dari file; entitas yang masih ada di file yang sama
+    mengalahkan tombstone-nya sendiri. Duplikat: ambil deletedAt
+    paling akhir. Backup lama tanpa tombstone = daftar kosong. */
+ var ada={docs:{},minutes:{},actions:{}};
+ docs.forEach(function(d){ada.docs[d.id]=1});minutes.forEach(function(m){ada.minutes[m.id]=1});actions.forEach(function(a){ada.actions[a.id]=1});
+ var tombMap={};
+ (Array.isArray(data.tombstones)?data.tombstones:[]).forEach(function(t){
+  if(!t||["docs","minutes","actions"].indexOf(t.kind)<0)return;
+  if(typeof t.id!=="string"||!/^[A-Za-z0-9-]{1,60}$/.test(t.id))return;
+  if(ada[t.kind][t.id])return;
+  var del=waktu(t.deletedAt);if(!del)return;
+  var k=t.kind+"|"+t.id;
+  if(!tombMap[k]||del>tombMap[k].deletedAt)tombMap[k]={kind:t.kind,id:t.id,deletedAt:del,title:str(t.title)};
+ });
+ var tombstones=Object.keys(tombMap).map(function(k){return tombMap[k]});
+ return {docs:docs,minutes:minutes,actions:actions,checklist:checklist,tombstones:tombstones};
 }
+
+var LABEL_KIND={docs:"Dokumen",minutes:"Notulensi",actions:"Tindak lanjut"};
+function sidikEntitas(kind,x){
+ if(kind==="docs")return JSON.stringify([x.title,x.cat,x.date,x.desc,x.fileName||"",x.fileTipe||"",+x.fileUkuran||0,!!x.archived]);
+ if(kind==="minutes")return JSON.stringify([x.title,x.date,x.place,x.participants,x.agenda,!!x.archived,(x.topics||[]).map(function(t){return[t.title||"",t.discuss||"",t.decision||""]})]);
+ return JSON.stringify([x.title,x.minuteId||"",x.pic,x.target,x.status,x.priority,x.note,x.photoName||"",x.photoTipe||"",+x.photoUkuran||0]);
+}
+/* Rencana gabung murni dari state sekarang vs isi file.
+   Hasil: daftar baru/perbarui/tetap/hapus/konflik + tombstone
+   gabungan. Tidak mengubah state. */
+function hitungGabung(imp){
+ var rencana={baru:[],perbarui:[],tetap:[],hapus:[],konflik:[],tombstones:[]};
+ var tombGabung={};
+ (Array.isArray(state.tombstones)?state.tombstones:[]).forEach(function(t){tombGabung[t.kind+"|"+t.id]=t});
+ (imp.tombstones||[]).forEach(function(t){var k=t.kind+"|"+t.id;if(!tombGabung[k]||t.deletedAt>tombGabung[k].deletedAt)tombGabung[k]=t});
+ ["docs","minutes","actions"].forEach(function(kind){
+  var lokal={},file={},tombFile={},tombLokal={};
+  state[kind].forEach(function(x){lokal[x.id]=x});
+  imp[kind].forEach(function(x){file[x.id]=x});
+  (imp.tombstones||[]).forEach(function(t){if(t.kind===kind)tombFile[t.id]=t});
+  (Array.isArray(state.tombstones)?state.tombstones:[]).forEach(function(t){if(t.kind===kind)tombLokal[t.id]=t});
+  imp[kind].forEach(function(x){
+   var tl=tombLokal[x.id];
+   if(tl&&!(waktuEntitas(x)>tl.deletedAt)){
+    rencana.tetap.push({kind:kind,id:x.id,title:x.title,alasan:"sudah dihapus di perangkat ini — tidak dimunculkan lagi dari file lama"});
+    return;
+   }
+   var l=lokal[x.id];
+   if(!l){rencana.baru.push({kind:kind,id:x.id,title:x.title,entitas:x});return}
+   if(sidikEntitas(kind,l)===sidikEntitas(kind,x)){
+    rencana.tetap.push({kind:kind,id:x.id,title:x.title,alasan:"sama persis"});
+    return;
+   }
+   var wt=waktuEntitas(x),wl=waktuEntitas(l);
+   if(wt&&wl){
+    if(wt>wl)rencana.perbarui.push({kind:kind,id:x.id,title:x.title,entitas:x,alasan:"versi file lebih baru ("+wt.slice(0,16).replace("T"," ")+" > "+wl.slice(0,16).replace("T"," ")+")"});
+    else rencana.tetap.push({kind:kind,id:x.id,title:l.title,alasan:"versi perangkat ini lebih baru/sama waktu — dipertahankan"});
+   }else if(!wt&&wl){
+    rencana.tetap.push({kind:kind,id:x.id,title:l.title,alasan:"file lama tanpa waktu ubah — versi perangkat ini dipertahankan"});
+   }else{
+    rencana.konflik.push({kind:kind,id:x.id,title:x.title,entitas:x,alasan:wt?"versi file punya waktu ubah, data perangkat ini lama tanpa waktu ubah":"kedua versi lama tanpa waktu ubah"});
+   }
+  });
+  state[kind].forEach(function(l){
+   if(file[l.id])return;
+   var tf=tombFile[l.id];
+   if(tf&&!(waktuEntitas(l)>tf.deletedAt)){
+    rencana.hapus.push({kind:kind,id:l.id,title:l.title,entitas:l,alasan:"sudah dihapus di file"});
+   }else if(tf){
+    rencana.tetap.push({kind:kind,id:l.id,title:l.title,alasan:"diubah di perangkat ini sesudah dihapus di file — dipertahankan"});
+   }else{
+    rencana.tetap.push({kind:kind,id:l.id,title:l.title,alasan:"cuma ada di perangkat ini"});
+   }
+  });
+ });
+ /* Tombstone gabungan: buang yang kalah dari entitas akhir yang
+    diubah sesudah penghapusan. */
+ var akhir={};
+ rencana.baru.concat(rencana.perbarui).forEach(function(p){akhir[p.kind+"|"+p.id]=waktuEntitas(p.entitas)});
+ rencana.tetap.concat(rencana.konflik).forEach(function(p){
+  var l=state[p.kind].find(function(x){return x.id===p.id});
+  if(l)akhir[p.kind+"|"+p.id]=waktuEntitas(l);
+ });
+ rencana.tombstones=Object.keys(tombGabung).map(function(k){return tombGabung[k]}).filter(function(t){
+  var w=akhir[t.kind+"|"+t.id];
+  return !(w&&w>t.deletedAt);
+ });
+ return rencana;
+}
+function daftarPratinjau(judul,daftar,simbol){
+ if(!daftar.length)return "";
+ return '<details style="margin-top:8px"><summary><b>'+judul+" ("+daftar.length+')</b></summary><ul style="margin:6px 0 0;padding-left:18px;line-height:1.6">'
+  +daftar.map(function(p){return "<li>"+simbol+" "+LABEL_KIND[p.kind]+": <b>"+esc(p.title||p.id)+"</b>"+(p.alasan?' <span class="meta">— '+esc(p.alasan)+"</span>":"")+"</li>"}).join("")
+  +"</ul></details>";
+}
+function pratinjauImporHTML(){
+ if(!pendingImport)return "";
+ var r=hitungGabung(pendingImport);
+ function perKind(daftar){return ["docs","minutes","actions"].map(function(k){return daftar.filter(function(p){return p.kind===k}).length}).join("/")}
+ var html='<div class="note" style="margin-top:12px"><b>Pratinjau Terima Update (gabung)</b><br>'
+  +"File berisi "+pendingImport.docs.length+" dokumen, "+pendingImport.minutes.length+" notulensi, "+pendingImport.actions.length+" tindak lanjut"
+  +((pendingImport.tombstones||[]).length?", "+pendingImport.tombstones.length+" catatan hapus":"")+".<br>"
+  +"Checksum: "+(pendingChecksumOk?"<b>valid ✓</b>":"<b>tidak cocok ⚠ — periksa file ini</b>")+"<br><br>"
+  +"<b>+"+r.baru.length+" baru</b> ditambah · <b>"+r.perbarui.length+" diperbarui</b> menurut terakhir diubah · <b>"+(r.tetap.length+r.konflik.length)+" tetap</b> di perangkat ini · <b>"+r.hapus.length+" dihapus</b> mengikuti file.<br>"
+  +'<span class="meta">Rincian dokumen/notulensi/tindak lanjut — baru '+perKind(r.baru)+", diperbarui "+perKind(r.perbarui)+", tetap "+perKind(r.tetap.concat(r.konflik))+", dihapus "+perKind(r.hapus)+". Lampiran/foto bukti ikut versi pemenang; berkas yang terhapus dibersihkan dari gudang.</span>"
+  +daftarPratinjau("Baru ditambah",r.baru,"+")
+  +daftarPratinjau("Diperbarui dari file",r.perbarui,"↻")
+  +daftarPratinjau("Dihapus mengikuti file",r.hapus,"−")
+  +daftarPratinjau("Tetap di perangkat ini",r.tetap,"=")
+  +(r.konflik.length?'<details style="margin-top:8px" open><summary><b>Konflik tanpa waktu ubah ('+r.konflik.length+')</b></summary>'
+    +'<p class="meta" style="margin:6px 0">Isi beda tapi tidak bisa dipastikan mana lebih baru, jadi tidak menimpa diam-diam. Bawaan versi perangkat ini dipertahankan; centang yang mau diganti versi file.</p>'
+    +r.konflik.map(function(p){return '<label style="display:block;line-height:1.6"><input type="checkbox" class="konflik-check" data-kind="'+p.kind+'" data-id="'+esc(p.id)+'"> Pakai versi file — '+LABEL_KIND[p.kind]+": <b>"+esc(p.title||p.id)+'</b> <span class="meta">('+esc(p.alasan)+")</span></label>"}).join("")
+    +"</details>":"")
+  +'<div class="row" style="margin-top:14px"><button class="btn" onclick="applyImportGabung()">Gabungkan Data</button>'
+  +'<button class="btn soft" onclick="confirmTimpaImport()">Timpa Semua (cara lama)</button>'
+  +'<button class="btn ghost" onclick="batalImport()">Batal</button></div></div>';
+ return html;
+}
+function batalImport(){pendingImport=null;pendingChecksumOk=null;render();toast("Impor dibatalkan, data tidak berubah.")}
+function confirmTimpaImport(){
+ if(!pendingImport)return;
+ confirmBox("Timpa Semua Data?","Cara lama: seluruh dokumen, notulensi, tindak lanjut, dan checklist di perangkat ini <b>diganti persis isi file</b> ("+pendingImport.docs.length+" dokumen, "+pendingImport.minutes.length+" notulensi, "+pendingImport.actions.length+" tindak lanjut). Data yang cuma ada di perangkat ini ikut hilang. Akun login dan log tidak berubah.","Ya, Timpa Semua","applyImport");
+}
+/* Pasang lampiran/foto entitas pemenang dari file ke gudang.
+   File tanpa isi berkas tapi nama kosong = lampiran memang
+   dihapus di versi pemenang, jadi berkas lokal dibersihkan.
+   Nama ada tapi isi tidak ikut (backup lama nama-saja): berkas
+   lokal dipertahankan apa adanya. */
+function terapkanBerkasGabung(kind,l,x,tugas){
+ if(kind==="docs"){
+  if(safeDataUrl(x.fileData)){
+   var blob=dataUrlKeBlob(x.fileData),nama=x.fileName||"lampiran",tipe=x.fileTipe||blob.type||tipeDariNama(nama);
+   tugas.push(idbBerkas("put",kunciBerkasDoc(l.id),{blob:blob,nama:nama,tipe:tipe})
+    .then(function(){return pasangBerkasDoc(l,blob,nama,tipe)}).catch(function(){l.fileData=x.fileData}));
+  }else if(!x.fileName&&(l.fileName||l.fileBlob)){
+   if(l.fileUrl)try{URL.revokeObjectURL(l.fileUrl)}catch(e){}
+   l.fileName="";l.fileData="";l.fileTipe="";l.fileUkuran=0;l.fileBlob=null;l.fileUrl="";l._berkasDiIDB=false;
+   tugas.push(hapusBerkasDoc(l.id));
+  }
+ }else if(kind==="actions"){
+  if(safeImg(x.photo)){
+   var blob2=dataUrlKeBlob(x.photo),nama2=x.photoName||"foto-bukti",tipe2=x.photoTipe||blob2.type||tipeDariNama(nama2);
+   tugas.push(idbBerkas("put",kunciBerkasAction(l.id),{blob:blob2,nama:nama2,tipe:tipe2})
+    .then(function(){return pasangFotoAction(l,blob2,nama2,tipe2)}).catch(function(){l.photo=x.photo}));
+  }else if(!x.photoName&&(l.photoName||l.photoBlob)){
+   if(l.photoUrl)try{URL.revokeObjectURL(l.photoUrl)}catch(e){}
+   l.photoName="";l.photo="";l.photoTipe="";l.photoUkuran=0;l.photoBlob=null;l.photoUrl="";l._fotoDiIDB=false;
+   tugas.push(hapusFotoAction(l.id));
+  }
+ }
+}
+function gantiIsiEntitas(kind,l,x,tugas){
+ if(kind==="docs"){l.title=x.title;l.cat=x.cat;l.date=x.date;l.desc=x.desc;l.archived=!!x.archived} /* metadata berkas diatur terapkanBerkasGabung */
+ else if(kind==="minutes"){l.title=x.title;l.date=x.date;l.place=x.place;l.participants=x.participants;l.agenda=x.agenda;l.archived=!!x.archived;
+  l.topics=(x.topics||[]).map(function(t){return{title:t.title,discuss:t.discuss,decision:t.decision}});}
+ else{l.title=x.title;l.minuteId=x.minuteId;l.pic=x.pic;l.target=x.target;l.status=x.status;l.priority=x.priority;l.note=x.note}
+ /* Pilihan manual atas konflik tanpa waktu dicap sekarang supaya
+    keputusan itu ikut menyebar ke perangkat lain. */
+ l.updatedAt=waktuEntitas(x)||new Date().toISOString();
+ terapkanBerkasGabung(kind,l,x,tugas);
+ return l;
+}
+async function applyImportGabung(){
+ if(!requireEdit("mengimpor/memulihkan data"))return;
+ if(!pendingImport)return;
+ var imp=pendingImport,r=hitungGabung(imp),tugas=[];
+ var centang={};
+ document.querySelectorAll(".konflik-check:checked").forEach(function(el){centang[el.dataset.kind+"|"+el.dataset.id]=1});
+ var ganti={},konflikDipakai=0;
+ r.perbarui.forEach(function(p){ganti[p.kind+"|"+p.id]=p.entitas});
+ r.konflik.forEach(function(p){if(centang[p.kind+"|"+p.id]){ganti[p.kind+"|"+p.id]=p.entitas;konflikDipakai++}});
+ var hapusSet={};
+ r.hapus.forEach(function(p){
+  hapusSet[p.kind+"|"+p.id]=1;
+  if(p.kind==="docs"){if(p.entitas.fileUrl)try{URL.revokeObjectURL(p.entitas.fileUrl)}catch(e){}tugas.push(hapusBerkasDoc(p.id))}
+  if(p.kind==="actions"){if(p.entitas.photoUrl)try{URL.revokeObjectURL(p.entitas.photoUrl)}catch(e){}tugas.push(hapusFotoAction(p.id))}
+ });
+ ["docs","minutes","actions"].forEach(function(kind){
+  state[kind]=state[kind].filter(function(l){return !hapusSet[kind+"|"+l.id]})
+   .map(function(l){var x=ganti[kind+"|"+l.id];return x?gantiIsiEntitas(kind,l,x,tugas):l});
+  var baru=r.baru.filter(function(p){return p.kind===kind}).map(function(p){
+   terapkanBerkasGabung(kind,p.entitas,p.entitas,tugas);
+   return p.entitas;
+  });
+  state[kind]=baru.concat(state[kind]);
+ });
+ /* Checklist: kunci yang belum ada di perangkat ini ditambah,
+    hasil uji lokal tidak ditimpa file. */
+ Object.keys(imp.checklist||{}).forEach(function(k){if(!(k in state.checklist))state.checklist[k]=imp.checklist[k]});
+ state.tombstones=r.tombstones;
+ var minuteIds={};state.minutes.forEach(function(m){minuteIds[m.id]=1});
+ state.actions.forEach(function(a){if(a.minuteId&&!minuteIds[a.minuteId])a.minuteId=""});
+ await Promise.all(tugas);
+ var jml="+"+r.baru.length+" baru, "+(r.perbarui.length+konflikDipakai)+" diperbarui, "+(r.tetap.length+r.konflik.length-konflikDipakai)+" tetap, "+r.hapus.length+" dihapus";
+ pendingImport=null;pendingChecksumOk=null;
+ save();addLog("Backup","Terima Update digabung","Gabung backup: "+jml+". Lampiran/foto ikut versi pemenang, berkas terhapus dibersihkan dari gudang. Akun login dan log tidak berubah.");
+ view="dashboard";render();toast("Data digabung: "+jml+".");
+}
+/* Timpa Semua (cara lama): isi perangkat diganti persis file. */
 async function applyImport(){
  if(!requireEdit("mengimpor/memulihkan data"))return;
  if(!pendingImport)return;
  state.docs.forEach(function(d){if(d.fileUrl)try{URL.revokeObjectURL(d.fileUrl)}catch(e){}});
  state.actions.forEach(function(a){if(a.photoUrl)try{URL.revokeObjectURL(a.photoUrl)}catch(e){}});
  state.docs=pendingImport.docs||[];state.minutes=pendingImport.minutes||[];state.actions=pendingImport.actions||[];state.checklist=pendingImport.checklist||{};
- var jml=state.docs.length+" dokumen, "+state.minutes.length+" notulensi, "+state.actions.length+" tindak lanjut";pendingImport=null;
+ state.tombstones=pendingImport.tombstones||[];
+ var minuteIds={};state.minutes.forEach(function(m){minuteIds[m.id]=1});
+ state.actions.forEach(function(a){if(a.minuteId&&!minuteIds[a.minuteId])a.minuteId=""});
+ var jml=state.docs.length+" dokumen, "+state.minutes.length+" notulensi, "+state.actions.length+" tindak lanjut";pendingImport=null;pendingChecksumOk=null;
  /* Berkas dari backup masuk kembali ke gudang; gudang lama dibersihkan
     dulu supaya berkas data sebelumnya tidak tertinggal. Bila gudang
     gagal, dataURL tetap di localStorage (tidak di-strip). */
@@ -2127,8 +2359,10 @@ async function applyImport(){
   }
  });
  await Promise.all(tugas);
- save();addLog("Backup","Data dipulihkan dari backup","Backup dipulihkan: "+jml+". Lampiran/foto masuk gudang berkas. Akun login dan log tidak berubah.");view="dashboard";render();toast("Data berhasil dipulihkan dari backup.");
+ closeModal();
+ save();addLog("Backup","Data ditimpa dari backup (cara lama)","Timpa semua: "+jml+". Lampiran/foto masuk gudang berkas. Akun login dan log tidak berubah.");view="dashboard";render();toast("Data ditimpa dari backup (cara lama).");
 }
+
 function netStatus(){$("#netBadge").textContent=navigator.onLine?"● Online":"○ Offline — data lokal aman"}
 window.addEventListener("online",netStatus);window.addEventListener("offline",netStatus);
 netStatus();render();muatBerkas();
