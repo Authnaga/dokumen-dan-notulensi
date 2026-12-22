@@ -206,7 +206,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
 
 <script>
 "use strict";
-var VERSION="1.2.4", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
+var VERSION="1.2.5", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -430,9 +430,9 @@ function renderUserChip(){
  chip.innerHTML='<span class="ava" style="background:'+esc(u.warna||"#1d5c3d")+'">'+esc(initials(u.nama))+'</span><span>'+esc(u.nama)+'</span>';
 }
 function vLogin(){
- return '<section class="hero login-hero"><h2>Masuk dulu ya.</h2>'
- +'<p>Dokumen dan Notulensi — keputusan rapat tercatat, tindak lanjut terpantau. Masuk dengan akun lokal di perangkat ini.</p></section>'
- +'<div class="card"><h3>Login</h3><p class="sub">Akun lokal perangkat ini, bukan akun server/online. Tetap berfungsi offline.</p>'
+ return '<section class="hero login-hero"><h2>Masuk Dokumen dan Notulensi</h2>'
+ +'<p>Dokumen dan Notulensi v'+VERSION+' - keputusan rapat tercatat, tindak lanjut terpantau</p></section>'
+ +'<div class="card"><h3>Login</h3>'
  +(loginError?'<div class="login-err" role="alert">'+esc(loginError)+'</div>':"")
  +'<form onsubmit="event.preventDefault();doLogin()">'
  +'<label class="f">Username</label><input class="t" id="loginUser" name="username" autocomplete="username" autocapitalize="none" placeholder="Username" value="'+esc(loginUser)+'">'
