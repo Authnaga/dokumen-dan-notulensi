@@ -191,7 +191,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
  <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
  <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC…" aria-label="Pencarian global"></div>
- <div class="ver"><span class="badge">v1.2.2</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
+ <div class="ver"><span class="badge">v1.2.3</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
 </div></header>
 
 <div class="layout">
@@ -206,7 +206,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
 
 <script>
 "use strict";
-var VERSION="1.2.2", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
+var VERSION="1.2.3", KEY="dokumen-notulensi-v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -254,7 +254,7 @@ function save(){
     Saat startup authStore belum terbentuk, simpan awal tetap jalan. */
  if(typeof authStore!=="undefined"&&authStore&&authStore.session){
   var u=currentUser();
-  if(u&&!canEditUser(u)){toast("Hak akses Anda lihat saja — perubahan tidak disimpan. Minta admin mengubah hak akses bila perlu mengedit.");return false}
+  if(u&&!canEditUser(u)){toast("Hak akses Anda lihat saja — perubahan tidak disimpan. Minta admin utama mengubah hak akses bila perlu mengedit.");return false}
  }
  try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch(e){toast("Penyimpanan penuh — hapus lampiran besar atau backup lalu reset.");return false}
 }
@@ -266,7 +266,7 @@ save();
    perangkat ini (localStorage), tetap jalan offline. Kunci terpisah dari
    data utama supaya Reset Data tidak menghapus akun, sesi, dan log.
    Login bersih: hanya admin utama (admin/123); pengguna lain ditambah
-   admin lewat Kelola Pengguna.
+   admin utama lewat Kelola Pengguna.
    Hak akses per pengguna: akses "edit" | "lihat" atas data bersama tim
    (satu kunci data yang sama untuk semua anggota). Admin utama selalu
    akses penuh. Pengguna lama tanpa field akses dianggap "edit";
@@ -301,18 +301,18 @@ function currentUser(){return authStore.session?userByUsername(authStore.session
 /* ===== Hak akses: edit / lihat saja atas data bersama tim =====
    Admin utama (utama) selalu penuh. Anggota akses "lihat" hanya boleh
    melihat/cari/filter/ekspor/laporan. Hapus, reset, hapus log, dan
-   Kelola Pengguna hanya admin (admin utama, atau jabatan Admin yang
-   aksesnya "edit") — anggota "edit" biasa tidak bisa. */
+   Kelola Pengguna hanya admin utama (utama) — jabatan "Admin" pada
+   anggota bukan hak admin; anggota "edit" (jabatan apa pun) tidak bisa. */
 function aksesEfektif(u){if(!u)return"lihat";if(u.utama)return"penuh";return u.akses==="edit"?"edit":"lihat"}
 function canEditUser(u){return !!u&&(!!u.utama||u.akses==="edit")}
-function canAdminUser(u){return !!u&&canEditUser(u)&&(!!u.utama||u.jabatan==="Admin")}
+function canAdminUser(u){return !!u&&!!u.utama}
 function canEdit(){return canEditUser(currentUser())}
 function canAdmin(){return canAdminUser(currentUser())}
 function hakLabel(u){
  if(!u)return"-";
  if(u.utama)return"Admin utama — akses penuh";
  if(u.akses!=="edit")return"Lihat saja";
- return u.jabatan==="Admin"?"Admin — bisa edit":"Anggota — bisa edit";
+ return "Anggota — bisa edit";
 }
 function requireEdit(aksi){
  if(canEdit())return true;
@@ -321,7 +321,7 @@ function requireEdit(aksi){
 }
 function requireAdmin(aksi){
  if(canAdmin())return true;
- toast("Hanya admin yang bisa "+(aksi||"melakukan tindakan ini")+". Hak akses Anda: "+hakLabel(currentUser())+".");
+ toast("Hanya admin utama yang bisa "+(aksi||"melakukan tindakan ini")+". Hak akses Anda: "+hakLabel(currentUser())+".");
  return false;
 }
 /* Klasifikasi tombol mutasi dari atribut onclick-nya, untuk sapuan global
@@ -376,7 +376,7 @@ function doLogin(){
  if(!username||!password){loginError="Isi username dan password dulu ya.";render();return}
  var u=userByUsername(username);
  if(u&&u.aktif===false){
-  loginError="Akun \""+username+"\" sedang dinonaktifkan oleh admin. Hubungi admin untuk mengaktifkannya lagi.";
+  loginError="Akun \""+username+"\" sedang dinonaktifkan oleh admin utama. Hubungi admin utama untuk mengaktifkannya lagi.";
   addLog("Login","Login ditolak (akun nonaktif)",u.nama+" ("+u.jabatan+") mencoba masuk dari "+perangkatRingkas()+".",{user:u});
   render();return;
  }
@@ -423,7 +423,7 @@ function vLogin(){
  +'<label class="f">Password</label><div class="pwrow"><input class="t" id="loginPass" name="password" type="'+(loginShowPw?"text":"password")+'" autocomplete="current-password" placeholder="Password">'
  +'<button type="button" id="pwToggle" onclick="togglePw()">'+(loginShowPw?"Sembunyi":"Lihat")+'</button></div>'
  +'<button type="submit" class="btn" style="width:100%;margin-top:18px">Masuk</button></form>'
- +'<p class="sub" style="margin:14px 0 0;text-align:center">Lupa password? Minta admin meresetnya lewat Kelola Pengguna di perangkat ini.</p></div>';
+ +'<p class="sub" style="margin:14px 0 0;text-align:center">Lupa password? Minta admin utama meresetnya lewat Kelola Pengguna di perangkat ini.</p></div>';
 }
 function vInfoLogin(){
  var u=currentUser();if(!u)return vLogin();
@@ -488,12 +488,12 @@ function exportLogCSV(){
 }
 function confirmClearLog(){if(!requireAdmin("menghapus log aktivitas"))return;confirmBox("Hapus Semua Log?","Seluruh riwayat log aktivitas di perangkat ini akan dihapus. Tindakan ini tidak bisa dibatalkan.","Ya, Hapus Log","doClearLog")}
 function doClearLog(){if(!requireAdmin("menghapus log aktivitas"))return;var n=logStore.length;logStore=[];saveLog();closeModal();
- addLog("Sistem","Log aktivitas dihapus",n+" catatan log dihapus oleh admin/pengguna.");
+ addLog("Sistem","Log aktivitas dihapus",n+" catatan log dihapus oleh admin utama.");
  render();toast("Log aktivitas dihapus.")}
 function vKelolaPengguna(){
  var u=currentUser();
  if(!canAdmin())return vInfoLogin();
- return head("Kelola Pengguna","Tambah akun, atur hak akses edit/lihat saja, edit jabatan/status, reset password — khusus admin. Semua anggota memakai data bersama tim yang sama.",
+ return head("Kelola Pengguna","Tambah akun, atur hak akses edit/lihat saja, edit jabatan/status, reset password — khusus admin utama. Semua anggota memakai data bersama tim yang sama.",
    '<button class="btn" onclick="openUserForm()">+ Tambah Pengguna</button>')
  +'<button class="btn ghost sm" onclick="goView(\'infoLogin\')" style="margin-bottom:14px">← Info Login</button>'
  +authStore.users.map(function(x){
@@ -528,7 +528,7 @@ function openUserForm(username){
  +'<label class="f">Nama *</label><input class="t" id="u_nama" placeholder="Nama pengguna" value="'+esc(x?x.nama:"")+'">'
  +'<label class="f">Jabatan</label><select class="t" id="u_jabatan"'+(x&&x.utama?" disabled":"")+'>'+jabatanOpts(x?x.jabatan:"Agronomis")+'</select>'
  +'<label class="f">Hak akses</label><select class="t" id="u_akses"'+(x&&x.utama?" disabled":"")+'>'+aksesOpts(x?x.akses:"edit")+'</select>'
- +(x&&x.utama?'<p class="meta">Admin utama selalu akses penuh — haknya tidak bisa diubah atau diturunkan.</p>':'<p class="meta">Anggota baru bawaan: bisa edit. Hapus data, reset, dan Kelola Pengguna tetap khusus admin.</p>')
+ +(x&&x.utama?'<p class="meta">Admin utama selalu akses penuh — haknya tidak bisa diubah atau diturunkan.</p>':'<p class="meta">Anggota baru bawaan: bisa edit. Hapus data, reset, dan Kelola Pengguna tetap khusus admin utama.</p>')
  +(x?"":'<label class="f">Password awal *</label><input class="t" id="u_password" type="text" autocomplete="off" placeholder="Password untuk login pertama">')
  +'<div class="row" style="margin-top:16px"><button class="btn" onclick="saveUser(\''+(x?esc(x.username):"")+'\')">Simpan Pengguna</button><button class="btn ghost" onclick="closeModal()">Batal</button></div>');
 }
@@ -783,12 +783,12 @@ function vLainnya(){
  +'<div class="grid2"><div>'
  +'<div class="card"><h3>Backup Terpadu</h3><p class="sub">Satu file JSON berisi dokumen, notulensi, tindak lanjut, dan checklist, lengkap dengan checksum untuk verifikasi saat impor.'+(state.meta.lastBackup?"<br>Backup terakhir: <b>"+esc(state.meta.lastBackup)+"</b>":"")+'</p><div class="row">'
  +'<button class="btn" onclick="exportBackup()">Unduh Backup JSON</button>'
- +(canEdit()?'<button class="btn soft" onclick="document.getElementById(\'importFile\').click()">Impor / Pulihkan</button>':'<span class="meta">Impor/pulihkan hanya untuk hak bisa edit atau admin.</span>')
+ +(canEdit()?'<button class="btn soft" onclick="document.getElementById(\'importFile\').click()">Impor / Pulihkan</button>':'<span class="meta">Impor/pulihkan hanya untuk hak bisa edit.</span>')
  +'</div>'
  +'<div id="importPreview"></div></div>'
  +'<div class="card"><h3>Versi &amp; Update</h3><p class="sub">Dokumen dan Notulensi v'+VERSION+' — login lokal seperti AgroCore, data tersimpan lokal di perangkat ini.'+(state.meta.lastCheck?"<br>Cek update terakhir: "+esc(state.meta.lastCheck):"")+'</p><div class="row"><button class="btn soft" onclick="checkUpdate()">Cek Update</button></div><div id="updateResult" style="margin-top:10px"></div></div>'
  +'<div class="card"><h3>Reset Data</h3><p class="sub">Reset kosong menghapus semua data dokumen/notulensi di perangkat ini. Akun login, sesi, dan log aktivitas tetap ada. Backup dulu bila masih diperlukan.</p><div class="row">'
- +(canAdmin()?'<button class="btn danger" onclick="confirmReset()">Reset Kosongkan Semua</button>':'<span class="meta">Reset hanya bisa dilakukan admin.</span>')
+ +(canAdmin()?'<button class="btn danger" onclick="confirmReset()">Reset Kosongkan Semua</button>':'<span class="meta">Reset hanya bisa dilakukan admin utama.</span>')
  +'</div></div>'
  +'</div><div class="card"><h3>Checklist Uji Perangkat</h3><p class="sub">Tandai hasil uji nyata di HP. Status tidak otomatis lulus.</p>'
  +CHECKS.map(function(c){var st=state.checklist[c[0]]||"Belum diuji";
