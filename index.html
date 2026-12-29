@@ -230,7 +230,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
  <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
  <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC, nomor surat…" aria-label="Pencarian global"></div>
- <div class="ver"><span class="badge">v1.3.1</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
+ <div class="ver"><span class="badge">v1.3.2</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
 </div></header>
 
 <div class="layout">
@@ -245,7 +245,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
 
 <script>
 "use strict";
-var VERSION="1.3.1", KEY="dokumen-notulensi-v1", NOMOR_BERSAMA_KEY="agronomis_nomor_surat_v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
+var VERSION="1.3.2", KEY="dokumen-notulensi-v1", NOMOR_BERSAMA_KEY="agronomis_nomor_surat_v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
