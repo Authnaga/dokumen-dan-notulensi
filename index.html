@@ -230,7 +230,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
  <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
  <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC, nomor surat…" aria-label="Pencarian global"></div>
- <div class="ver"><span class="badge">v1.3.0</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
+ <div class="ver"><span class="badge">v1.3.1</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
 </div></header>
 
 <div class="layout">
@@ -245,7 +245,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
 
 <script>
 "use strict";
-var VERSION="1.3.0", KEY="dokumen-notulensi-v1", NOMOR_BERSAMA_KEY="agronomis_nomor_surat_v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
+var VERSION="1.3.1", KEY="dokumen-notulensi-v1", NOMOR_BERSAMA_KEY="agronomis_nomor_surat_v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -346,6 +346,10 @@ try{
    (ambil terbesar) supaya surat pertama meneruskan urutan sistem lain. */
 if(!Array.isArray(state.letters))state.letters=[];
 if(!Array.isArray(state.expenses))state.expenses=[];
+// STATUS_BIAYA harus terdefinisi sebelum normalisasiPengajuan dipanggil
+// di sini (v1.3.1): sebelumnya var-nya baru diisi jauh di bawah, jadi
+// memuat ulang aplikasi yang sudah punya pengajuan biaya gagal total.
+var STATUS_BIAYA={draft:"Draft",diajukan:"Diajukan",disetujui:"Disetujui",ditolak:"Ditolak"};
 state.expenses=state.expenses.map(normalisasiPengajuan);
 if(!state.letterSettings||typeof state.letterSettings!=="object")state.letterSettings=defaultLetterSettings();
 else{
@@ -613,6 +617,47 @@ function saveAuth(){try{localStorage.setItem(AUTH_KEY,JSON.stringify(authStore))
 function saveLog(){try{localStorage.setItem(LOG_KEY,JSON.stringify(logStore))}catch(e){}}
 saveAuth();
 function currentUser(){return authStore.session?userByUsername(authStore.session.username):null}
+/* Password di-hash SHA-256 bersalt per pengguna; fallback FNV
+   berulang bila crypto.subtle tidak tersedia (mis. konteks tidak
+   aman), supaya login tetap jalan offline di semua rute. Akun lama
+   (password polos) tetap bisa login dan dimigrasikan ke hash saat
+   login berhasil / diekspor / direset. File akun hanya membawa
+   hash, tidak pernah password mentah. */
+function hashPw(username,password){
+ var input="dokumen-dan-notulensi:"+username+":"+password;
+ if(window.crypto&&crypto.subtle&&crypto.subtle.digest){
+  return crypto.subtle.digest("SHA-256",new TextEncoder().encode(input)).then(function(buf){
+   return Array.prototype.map.call(new Uint8Array(buf),function(b){return b.toString(16).padStart(2,"0")}).join("");
+  }).catch(function(){return hashPwFallback(username,password)});
+ }
+ return Promise.resolve(hashPwFallback(username,password));
+}
+function hashPwFallback(username,password){
+ var input="dokumen-dan-notulensi:"+username+":"+password;
+ var h=0x811c9dc5;
+ for(var r=0;r<10000;r++)for(var i=0;i<input.length;i++){h^=input.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}
+ return "fnv-"+h.toString(16).padStart(8,"0");
+}
+function simpanPassword(u,password){
+ return hashPw(u.username,password).then(function(h){
+  u.passwordHash=h;
+  u.passwordHashFallback=hashPwFallback(u.username,password);
+  delete u.password;
+  saveAuth();
+ });
+}
+function cekPassword(u,password){
+ if(u.passwordHash){
+  return hashPw(u.username,password).then(function(h){
+   if(h.indexOf("fnv-")===0)return h===u.passwordHashFallback;
+   return h===u.passwordHash;
+  });
+ }
+ /* Akun lama sebelum hash ada: cocokkan polos, migrasi bila cocok. */
+ if(typeof u.password==="string"&&u.password===password)
+  return simpanPassword(u,password).then(function(){return true});
+ return Promise.resolve(false);
+}
 /* ===== Hak akses: edit / lihat saja atas data bersama tim =====
    Admin utama (utama) selalu penuh. Anggota akses "lihat" hanya boleh
    melihat/cari/filter/ekspor/laporan. Hapus, reset, hapus log, dan
@@ -655,7 +700,7 @@ function requireAdmin(aksi){
    tiap fungsi tetap penegak utama; sapuan ini hanya tampilan. */
 function tombolMutasi(onclick){
  var o=String(onclick||"");
- if(/delDoc|delMinute|delAction|delSuratBatal|delBiaya|confirmReset|doReset|confirmClearLog|doClearLog|runPendingDelete|openUserForm|saveUser|openResetPw|doResetPw|setUserAktif|delUser|kelolaPengguna|logAktivitas|exportLogCSV|savePengaturanSurat|confirmTimpaImport|applyImport\(\)/.test(o))return"admin";
+ if(/delDoc|delMinute|delAction|delSuratBatal|delBiaya|confirmReset|doReset|confirmClearLog|doClearLog|runPendingDelete|openUserForm|saveUser|openResetPw|doResetPw|setUserAktif|delUser|eksporFileAkun|kelolaPengguna|logAktivitas|exportLogCSV|savePengaturanSurat|confirmTimpaImport|applyImport\(\)/.test(o))return"admin";
  if(/openDocForm|openMinuteForm|openActionForm|saveDoc|saveMinute|saveAction|setActionStatus|toggleArchive|setCheck|addTopic|applyImportGabung|importFile|openLetterForm|saveLetter|confirmTerbitkanSurat|confirmBatalkanSurat|salinSurat|delSurat|runPendingSurat|openBiayaForm|saveBiaya|setStatusBiaya|tambahBarisBiaya|hapusBarisBiaya/.test(o))return"edit";
  return null;
 }
@@ -695,8 +740,9 @@ function addLog(jenis,aksi,detail,opts){
  if(logStore.length>500)logStore=logStore.slice(0,500);
  saveLog();
 }
-var loginError="",loginUser="",loginShowPw=false;
+var loginError="",loginUser="",loginShowPw=false,loginBusy=false;
 function doLogin(){
+ if(loginBusy)return;
  var userEl=$("#loginUser"),passEl=$("#loginPass");
  var username=(userEl?userEl.value:loginUser).trim().toLowerCase();
  var password=passEl?passEl.value:"";
@@ -708,12 +754,19 @@ function doLogin(){
   addLog("Login","Login ditolak (akun nonaktif)",u.nama+" ("+u.jabatan+") mencoba masuk dari "+perangkatRingkas()+".",{user:u});
   render();return;
  }
- if(!u||u.password!==password){
-  loginError="Username atau password salah. Coba lagi.";
-  addLog("Login","Login gagal","Percobaan masuk dengan username \""+username+"\" dari "+perangkatRingkas()+".",
-   {username:username,nama:u?u.nama:"-",jabatan:u?u.jabatan:"-"});
-  render();var pe=$("#loginPass");if(pe)pe.focus();return;
- }
+ loginBusy=true;
+ cekPassword(u||{username:username},password).then(function(cocok){
+  loginBusy=false;
+  if(!u||!cocok){
+   loginError="Username atau password salah. Coba lagi.";
+   addLog("Login","Login gagal","Percobaan masuk dengan username \""+username+"\" dari "+perangkatRingkas()+".",
+    {username:username,nama:u?u.nama:"-",jabatan:u?u.jabatan:"-"});
+   render();var pe=$("#loginPass");if(pe)pe.focus();return;
+  }
+  selesaiLogin(u);
+ }).catch(function(){loginBusy=false;loginError="Login gagal diproses. Coba lagi.";render()});
+}
+function selesaiLogin(u){
  var sekarang=new Date().toISOString();
  authStore.prevLogin[u.username]=authStore.lastLogin[u.username]||null;
  authStore.lastLogin[u.username]=sekarang;
@@ -755,7 +808,9 @@ function vLogin(){
  +'<label class="f">Password</label><div class="pwrow"><input class="t" id="loginPass" name="password" type="'+(loginShowPw?"text":"password")+'" autocomplete="current-password" placeholder="Password">'
  +'<button type="button" id="pwToggle" onclick="togglePw()">'+(loginShowPw?"Sembunyi":"Lihat")+'</button></div>'
  +'<button type="submit" class="btn" style="width:100%;margin-top:18px">Masuk</button></form>'
- +'<p class="sub" style="margin:14px 0 0;text-align:center">Lupa password? Minta admin utama meresetnya lewat Kelola Pengguna di perangkat ini.</p></div>';
+ +'<button type="button" class="btn soft" style="width:100%;margin-top:12px" onclick="pilihFileAkun()">📥 Punya file akun? Impor di sini</button>'
+ +'<p class="sub" style="margin:10px 0 0;text-align:center">Akun anggota dari perangkat lain bisa dipindah lewat file akun dari admin — sesudah diimpor, login dengan ID dan password yang sama. Data bersama tim tidak ikut file akun.</p>'
+ +'<p class="sub" style="margin:10px 0 0;text-align:center">Lupa password? Minta admin utama meresetnya lewat Kelola Pengguna di perangkat ini.</p></div>';
 }
 function vInfoLogin(){
  var u=currentUser();if(!u)return vLogin();
@@ -832,6 +887,7 @@ function vKelolaPengguna(){
  return head("Kelola Pengguna","Tambah akun, atur hak akses edit/lihat saja, edit jabatan/status, reset password — khusus admin utama. Semua anggota memakai data bersama tim yang sama.",
    '<button class="btn" onclick="openUserForm()">+ Tambah Pengguna</button>')
  +'<button class="btn ghost sm" onclick="goView(\'infoLogin\')" style="margin-bottom:14px">← Info Login</button>'
+ +'<div class="card"><h3>Pindah Akun Antar Perangkat</h3><p class="sub" style="line-height:1.65">Akun anggota hanya dikenal perangkat tempat dibuat. Tekan <b>📤 File Akun</b> pada anggota untuk mengunduh file akunnya; di perangkat tujuan tekan <b>📥 Punya file akun? Impor di sini</b> di layar login, lalu login dengan ID dan password yang sama. File hanya berisi akun (ID, kunci login hash, nama, jabatan, hak, warna) — <b>data bersama tim tidak ikut</b> dan tetap dipindah lewat Terima Update. File berisi kunci login: kirim hanya ke pemiliknya, jangan dibagikan publik. Akun admin bawaan tidak dipindah lewat file.</p><div class="row"><button class="btn soft" onclick="pilihFileAkun()">📥 Impor File Akun</button></div></div>'
  +authStore.users.map(function(x){
   var self=x.username===u.username;
   return '<div class="item"><div class="row" style="justify-content:space-between;align-items:flex-start">'
@@ -843,6 +899,7 @@ function vKelolaPengguna(){
   +(x.aktif===false?'<span class="chip red">Nonaktif</span>':'<span class="chip">Aktif</span>')+'</div>'
   +'<div class="row" style="margin-top:11px"><button class="btn ghost sm" onclick="openUserForm(\''+esc(x.username)+'\')">Edit</button>'
   +'<button class="btn soft sm" onclick="openResetPw(\''+esc(x.username)+'\')">Reset Password</button>'
+  +(!x.utama?'<button class="btn soft sm" onclick="eksporFileAkun(\''+esc(x.username)+'\')">📤 File Akun</button>':"")
   +(!x.utama&&!self?(x.aktif===false
      ?'<button class="btn soft sm" onclick="setUserAktif(\''+esc(x.username)+'\',true)">Aktifkan</button>'
      :'<button class="btn danger sm" onclick="setUserAktif(\''+esc(x.username)+'\',false)">Nonaktifkan</button>')
@@ -850,7 +907,11 @@ function vKelolaPengguna(){
   +'</div></div>';
  }).join("");
 }
-function jabatanOpts(sel){return JABATAN_OPTS.map(function(j){return '<option '+(sel===j?"selected":"")+">"+j+"</option>"}).join("")}
+function jabatanOpts(sel){
+ var opts=JABATAN_OPTS.slice();
+ if(sel&&opts.indexOf(sel)<0)opts.unshift(sel); /* jabatan label dari file akun dipertahankan */
+ return opts.map(function(j){return '<option value="'+esc(j)+'"'+(sel===j?" selected":"")+">"+esc(j)+"</option>"}).join("");
+}
 function aksesOpts(sel){
  return '<option value="edit"'+(sel!=="lihat"?" selected":"")+'>Bisa edit — tambah &amp; ubah data bersama</option>'
  +'<option value="lihat"'+(sel==="lihat"?" selected":"")+'>Lihat saja — lihat/cari/ekspor, tidak bisa mengubah</option>';
@@ -890,12 +951,14 @@ function saveUser(username){
  if(userByUsername(un)){toast("Username \""+un+"\" sudah dipakai.");return}
  if(!pw){toast("Password awal wajib diisi.");return}
  var aksesElBaru=$("#u_akses");
- var baru={username:un,password:pw,nama:nama,jabatan:$("#u_jabatan").value,
+ var baru={username:un,nama:nama,jabatan:$("#u_jabatan").value,
   akses:aksesElBaru?(aksesElBaru.value==="lihat"?"lihat":"edit"):"edit",
   warna:WARNA_USER[authStore.users.length%WARNA_USER.length],utama:false,aktif:true};
- authStore.users.push(baru);saveAuth();
- addLog("Pengguna","Pengguna ditambah",nama+" (@"+un+", "+baru.jabatan+", "+hakLabel(baru)+") ditambahkan dan bisa langsung login ke data bersama tim.");
- closeModal();render();toast("Pengguna "+nama+" ditambahkan.");
+ authStore.users.push(baru);
+ simpanPassword(baru,pw).then(function(){
+  addLog("Pengguna","Pengguna ditambah",nama+" (@"+un+", "+baru.jabatan+", "+hakLabel(baru)+") ditambahkan dan bisa langsung login ke data bersama tim.");
+  closeModal();render();toast("Pengguna "+nama+" ditambahkan.");
+ });
 }
 function openResetPw(username){
  if(!requireAdmin("mereset password pengguna"))return;
@@ -912,9 +975,10 @@ function doResetPw(username){
  if(!x)return;
  if(x.utama&&!currentUser().utama){toast("Password admin utama hanya bisa direset oleh admin utama sendiri.");return}
  if(!pw){toast("Password baru wajib diisi.");return}
- x.password=pw;saveAuth();
- addLog("Pengguna","Password direset","Password "+x.nama+" (@"+x.username+") direset oleh @"+currentUser().username+".");
- closeModal();render();toast("Password "+x.nama+" sudah direset.");
+ simpanPassword(x,pw).then(function(){
+  addLog("Pengguna","Password direset","Password "+x.nama+" (@"+x.username+") direset oleh @"+currentUser().username+".");
+  closeModal();render();toast("Password "+x.nama+" sudah direset.");
+ });
 }
 function setUserAktif(username,aktif){
  if(!requireAdmin("mengubah status pengguna"))return;
@@ -941,6 +1005,208 @@ function delUser(username){
   closeModal();render();toast("Pengguna dihapus.");
  };
  confirmBox("Hapus Pengguna?","Akun <b>"+esc(x.nama)+"</b> (@"+esc(username)+") akan dihapus dari perangkat ini dan tidak bisa login lagi.","Ya, Hapus","runPendingDelete");
+}
+
+/* ================= PINDAH AKUN ANTAR PERANGKAT (v1.3.1) =================
+   Sistem TIM (data bersama): file akun SAJA memindahkan akun anggota
+   (ID, kunci login hash — tidak pernah password mentah — nama,
+   jabatan label, hak edit/lihat, warna tampilan, status aktif) ke
+   perangkat lain, diimpor dari layar login perangkat tujuan tanpa
+   login admin, lalu login dengan ID dan password yang sama.
+   Data bersama (dokumen/notulensi/surat/pengajuan biaya) TIDAK ikut
+   file akun dan tetap lewat Terima Update; impor akun tidak menyentuh
+   data bersama maupun penghitung nomor surat bersama
+   agronomis_nomor_surat_v1. Akun admin bawaan tidak diekspor/diimpor.
+   File berisi kunci login: hanya untuk pemilik akun. */
+var FORMAT_FILE_AKUN="dokumen-dan-notulensi-akun";
+function paketAkunDari(u){
+ return {username:u.username,nama:u.nama,jabatan:String(u.jabatan||""),
+  akses:u.akses==="lihat"?"lihat":"edit",aktif:u.aktif!==false,
+  warna:String(u.warna||"#1d5c3d"),
+  passwordHash:String(u.passwordHash||""),
+  passwordHashFallback:String(u.passwordHashFallback||"")};
+}
+function buatPaketFileAkun(users){
+ return {format:FORMAT_FILE_AKUN,versiFormat:1,sistem:"Dokumen dan Notulensi",
+  appVersion:VERSION,dieksporPada:new Date().toISOString(),
+  catatan:"File akun Dokumen dan Notulensi: berisi kunci login akun anggota. Simpan dan kirim hanya ke pemiliknya, jangan dibagikan publik. Data bersama tim tidak ikut file ini.",
+  akun:users.map(paketAkunDari)};
+}
+function eksporFileAkun(username){
+ if(!requireAdmin("mengekspor file akun"))return;
+ var u=userByUsername(username);
+ if(!u){toast("⚠️ Akun tidak ditemukan.");return}
+ if(u.username==="admin"||u.utama){
+  toast("🔒 Akun admin bawaan tidak dipindah lewat file. Yang dipindah akun anggota.");return;
+ }
+ openModal(formHead("📤 Ekspor File Akun")
+  +'<p style="line-height:1.65">File ini dipakai memindahkan akun <b>@'+esc(u.username)+'</b> ('+esc(u.nama)
+  +(u.jabatan?", "+esc(u.jabatan):"")+' · hak '+esc(hakLabel(u))+') ke perangkat lain (mis. HP): di perangkat tujuan, tekan <b>📥 Punya file akun? Impor di sini</b> di layar login, lalu login dengan ID dan password yang sama.</p>'
+  +'<p style="line-height:1.65;background:#fff7e0;border-radius:12px;padding:12px 14px">⚠️ <b>File ini berisi kunci login akun.</b> Simpan dan kirim hanya ke pemiliknya, jangan dibagikan publik. Isinya ID, nama, jabatan, hak, warna, dan hash password. <b>Data bersama tim tidak ikut</b> — dokumen, notulensi, surat, dan pengajuan biaya dipindah lewat Terima Update.</p>'
+  +'<div class="row" style="margin-top:16px"><button class="btn" id="eksporAkunOk" type="button">⬇️ Unduh File Akun</button>'
+  +'<button class="btn ghost" onclick="closeModal()">Batal</button></div>');
+ document.getElementById("eksporAkunOk").addEventListener("click",function(){
+  if(!requireAdmin("mengekspor file akun"))return;
+  var siapkan=u.passwordHash?Promise.resolve()
+   :(typeof u.password==="string"&&u.password?simpanPassword(u,u.password):Promise.reject(new Error("tanpa kunci")));
+  siapkan.then(function(){
+   if(!u.passwordHash)throw new Error("tanpa kunci");
+   var paket=buatPaketFileAkun([u]);
+   var namaFile="akun-dokumen-dan-notulensi-"+u.username+"-"+today()+".json";
+   download(namaFile,new Blob([JSON.stringify(paket,null,2)],{type:"application/json;charset=utf-8"}));
+   addLog("Pengguna","File akun diekspor",
+    "Akun anggota @"+u.username+" diekspor ke file akun. Data bersama tim tidak ikut.");
+   toast("📤 File akun diunduh: "+namaFile);
+   closeModal();
+  }).catch(function(){toast("⚠️ Kunci login akun ini tidak terbaca. Reset password akun ini dulu, lalu ekspor lagi.")});
+ });
+}
+function validasiPaketFileAkun(paket){
+ if(!paket||typeof paket!=="object"||paket.format!==FORMAT_FILE_AKUN||
+    !Array.isArray(paket.akun)||!paket.akun.length||paket.akun.length>50)
+  return {error:"File itu bukan file akun Dokumen dan Notulensi. Pilih file akun hasil 📤 File Akun dari Kelola Pengguna Dokumen dan Notulensi."};
+ var siap=[],ditolak=[],terlihat={};
+ paket.akun.forEach(function(a){
+  if(!a||typeof a!=="object"){ditolak.push({username:"?",alasan:"isi akun tidak terbaca"});return}
+  var username=String(a.username||"").trim().toLowerCase();
+  if(username==="admin"){
+   ditolak.push({username:"admin",alasan:"akun admin bawaan tidak dipindah lewat file"});return;
+  }
+  if(!/^[a-z0-9._-]{3,30}$/.test(username)){
+   ditolak.push({username:username||"?",alasan:"ID pengguna tidak valid"});return;
+  }
+  if(terlihat[username]){
+   ditolak.push({username:username,alasan:"ID dobel di dalam file"});return;
+  }
+  terlihat[username]=1;
+  var lama=userByUsername(username);
+  if(lama&&lama.utama){
+   ditolak.push({username:username,alasan:"akun admin utama tidak dipindah lewat file"});return;
+  }
+  var nama=String(a.nama||"").trim().slice(0,80);
+  var hash=String(a.passwordHash||"");
+  if(!nama||!hash){
+   ditolak.push({username:username,alasan:"nama atau kunci password kosong"});return;
+  }
+  siap.push({username:username,nama:nama,
+   jabatan:String(a.jabatan||"").trim().slice(0,60)||"Agronomis",
+   akses:a.akses==="lihat"?"lihat":"edit",
+   aktif:a.aktif!==false,
+   warna:/^#[0-9a-fA-F]{6}$/.test(String(a.warna||""))?String(a.warna):"#1d5c3d",
+   passwordHash:hash,
+   passwordHashFallback:String(a.passwordHashFallback||"")});
+ });
+ return {siap:siap,ditolak:ditolak};
+}
+function bolehImporAkun(){
+ /* Dari layar login (belum ada sesi) boleh — perangkat tujuan masih
+    kosong. Bila sudah login, hanya admin utama; lihat saja tidak bisa. */
+ return !currentUser()||canAdmin();
+}
+function pilihFileAkun(){
+ if(!bolehImporAkun()){
+  toast("🔒 Impor file akun hanya dari layar login atau oleh admin utama di Kelola Pengguna.");return;
+ }
+ var inp=document.createElement("input");
+ inp.type="file";inp.accept=".json,application/json";
+ inp.style.display="none";
+ document.body.appendChild(inp);
+ inp.addEventListener("change",function(){
+  var file=inp.files&&inp.files[0];
+  inp.remove();
+  if(!file)return;
+  if(file.size>5*1024*1024){
+   toast("⚠️ File terlalu besar untuk file akun (maks 5 MB).");return;
+  }
+  file.text().then(function(teks){
+   var paket;
+   try{paket=JSON.parse(teks)}
+   catch(e){toast("⚠️ File tidak bisa dibaca. Pilih file akun Dokumen dan Notulensi (.json).");return}
+   pratinjauImporAkun(paket,file.name||"file akun");
+  }).catch(function(){
+   toast("⚠️ File tidak bisa dibaca. Coba pilih lagi file akunnya.");
+  });
+ });
+ inp.click();
+}
+function pratinjauImporAkun(paket,sumber){
+ if(!bolehImporAkun()){
+  toast("🔒 Impor file akun hanya dari layar login atau oleh admin utama di Kelola Pengguna.");return;
+ }
+ var hasil=validasiPaketFileAkun(paket);
+ if(hasil.error){toast("⚠️ "+hasil.error);return}
+ var siap=hasil.siap,ditolak=hasil.ditolak;
+ if(!siap.length){
+  toast("⚠️ Tidak ada akun yang bisa diimpor dari file itu"+
+   (ditolak.length?": "+ditolak.map(function(d){return "@"+d.username+" ("+d.alasan+")"}).join(", "):"")+".");
+  return;
+ }
+ var adaKonflik=siap.some(function(a){return !!userByUsername(a.username)});
+ var baris=siap.map(function(a){
+  var lama=userByUsername(a.username);
+  return '<div class="item"><div class="row" style="justify-content:space-between;align-items:flex-start">'
+   +'<div class="profil" style="margin:0"><span class="ava" style="width:46px;height:46px;font-size:17px;background:'+esc(a.warna)+'">'+esc(initials(a.nama))+'</span>'
+   +'<div><h4 style="margin:0">'+esc(a.nama)+'</h4><div class="meta">@'+esc(a.username)+" · "+esc(a.jabatan)
+   +"<br>Hak akses: <b>"+(a.akses==="lihat"?"Lihat saja":"Anggota — bisa edit")+"</b>"+(a.aktif?"":" · nonaktif")+"</div></div></div>"
+   +(lama?'<span class="chip" style="background:#fff7e0;color:#8a5a12">Sudah ada di perangkat ini</span>'
+         :'<span class="chip">Akun baru</span>')+"</div>"
+   +(lama?'<p class="meta" style="line-height:1.65;margin-top:8px">ID @'+esc(a.username)
+     +" sudah ada ("+esc(lama.nama)+"). Bila dilanjutkan, akun itu <b>diperbarui mengikuti file</b>: password, nama, jabatan, hak, warna, dan status diganti dari file. Data bersama tim di perangkat ini tidak diubah.</p>":"")
+   +"</div>";
+ }).join("");
+ var barisDitolak=ditolak.length
+  ?'<p style="line-height:1.65">Tidak diimpor: '+
+   ditolak.map(function(d){return "@"+esc(d.username)+" ("+esc(d.alasan)+")"}).join(", ")+'.</p>':"";
+ openModal(formHead("📥 Impor File Akun")
+  +'<p style="line-height:1.65">Dari '+esc(sumber)+". Periksa akun yang akan masuk ke perangkat ini, lalu konfirmasi.</p>"
+  +baris+barisDitolak
+  +'<p style="line-height:1.65;background:#e8f3ec;border-radius:12px;padding:12px 14px">Sesudah diimpor, login dengan <b>ID dan password yang sama</b> seperti di perangkat asal. <b>Data bersama tim tidak ikut file akun</b> — dokumen, notulensi, surat, dan pengajuan biaya tetap lewat Terima Update, dan penghitung nomor surat perangkat ini tidak berubah.</p>'
+  +'<div class="row" style="margin-top:16px"><button class="btn" id="imporAkunOk" type="button">'
+  +(adaKonflik?"📥 Impor / Perbarui Akun":"📥 Impor Akun")+'</button>'
+  +'<button class="btn ghost" onclick="closeModal()">Batal</button></div>');
+ document.getElementById("imporAkunOk").addEventListener("click",function(){
+  terapkanImporAkun(siap);
+ });
+}
+function terapkanImporAkun(siap){
+ if(!bolehImporAkun()){
+  toast("🔒 Impor file akun hanya dari layar login atau oleh admin utama di Kelola Pengguna.");return;
+ }
+ /* Hanya authStore yang disentuh: data bersama (state) dan penghitung
+    nomor surat bersama tidak diubah oleh impor akun. */
+ var baru=0,diperbarui=0;
+ siap.forEach(function(a){
+  var lama=userByUsername(a.username);
+  if(lama){
+   lama.nama=a.nama;lama.jabatan=a.jabatan;lama.akses=a.akses;
+   lama.aktif=a.aktif;lama.utama=false;lama.warna=a.warna;
+   lama.passwordHash=a.passwordHash;
+   lama.passwordHashFallback=a.passwordHashFallback;
+   delete lama.password;
+   diperbarui++;
+  }else{
+   authStore.users.push({username:a.username,nama:a.nama,jabatan:a.jabatan,
+    aktif:a.aktif,akses:a.akses,utama:false,warna:a.warna,
+    passwordHash:a.passwordHash,passwordHashFallback:a.passwordHashFallback});
+   baru++;
+  }
+ });
+ saveAuth();
+ var pelaku=currentUser();
+ addLog("Pengguna","File akun diimpor",
+  siap.length+" akun dari file akun ("+
+  siap.map(function(a){return "@"+a.username}).join(", ")+"): "+
+  baru+" baru, "+diperbarui+" diperbarui. Data bersama tim tidak ikut.",
+  pelaku?{user:pelaku}:{username:"-",nama:"Layar login",jabatan:"-",akses:"-"});
+ closeModal();
+ toast("✅ Akun masuk: "+baru+" baru"+(diperbarui?", "+diperbarui+" diperbarui":"")+
+  ". Login dengan ID dan password yang sama.");
+ loginUser=siap.length?siap[0].username:loginUser;
+ render();renderUserChip();
+ if(!currentUser()){
+  var inpPw=$("#loginPass");
+  if(inpPw)inpPw.focus();
+ }
 }
 
 var view="dashboard", query="", filterStatus="Semua", filterPeriod="Semua", detailMinute=null;
@@ -1636,7 +1902,6 @@ function pptLetterData(l){
    backup + Terima Update gabung (kind "expenses", tombstone).
    Program real-empty: tidak ada data contoh di program. */
 var filterBiaya="Semua";
-var STATUS_BIAYA={draft:"Draft",diajukan:"Diajukan",disetujui:"Disetujui",ditolak:"Ditolak"};
 function statusBiayaLabel(s){return STATUS_BIAYA[s]||"Draft"}
 function angkaBiaya(v){
  if(v==null||v==="")return null;
