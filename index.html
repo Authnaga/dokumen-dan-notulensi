@@ -188,10 +188,23 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .surat-kerja .stempel-draft{color:#8a6d1f;font-weight:700;text-align:center;letter-spacing:1px}
 .surat-kerja .batal-note{color:#b91c1c;font-weight:700}
 .surat-kerja .tembusan{font-size:15px;margin-top:28px}
+.surat-kerja .memo-judul{text-align:center;font-weight:700;font-size:19px;letter-spacing:1px}
+.surat-kerja table.rincian-biaya{width:100%;border-collapse:collapse;display:table;margin:0 0 18px;font-size:15px}
+.surat-kerja table.rincian-biaya th,.surat-kerja table.rincian-biaya td{display:table-cell;border:1px solid #333;padding:6px 8px;vertical-align:top;background:transparent;text-transform:none;letter-spacing:0;color:#000}
+.surat-kerja table.rincian-biaya thead{display:table-header-group}
+.surat-kerja table.rincian-biaya tr{display:table-row;border:0;margin:0;padding:0;background:transparent}
+.surat-kerja table.rincian-biaya .num{text-align:right;white-space:nowrap}
+.surat-kerja table.rincian-biaya tr.total-row td{background:#eef4ea}
+.surat-kerja .ttd-dua{display:flex;justify-content:space-between;gap:40px;margin-top:10px}
+.surat-kerja .ttd-dua>div{flex:1}
+.halaman-lampiran{margin-top:26px}
+.pb-row{border:1.5px solid var(--line);border-radius:13px;padding:4px 14px 14px;margin-top:12px;background:#fff}
+.pb-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px}
+@media(max-width:760px){.pb-grid{grid-template-columns:1fr 1fr}}
 @media print{.surat-wrap{overflow:visible;background:#fff;padding:0}.surat-kerja{box-shadow:none;width:auto;min-height:auto;padding:0 0 90px}
 .surat-kerja .kop-surat{position:fixed;top:0;left:0;right:0;margin:0}
 .surat-kerja .kaki-surat{position:fixed;left:0;right:0;bottom:0}
-.surat-kerja .isi-surat{padding-top:92px}}
+.surat-kerja .isi-surat{padding-top:92px}.halaman-lampiran{page-break-before:always;margin-top:0}}
 nav.bottom button{min-width:0}
 nav.bottom button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media(max-width:480px){nav.bottom button{font-size:8.5px;padding:7px 0}nav.bottom button svg{width:19px;height:19px}}
@@ -217,7 +230,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
  <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
  <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC, nomor surat…" aria-label="Pencarian global"></div>
- <div class="ver"><span class="badge">v1.2.11</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
+ <div class="ver"><span class="badge">v1.3.0</span><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
 </div></header>
 
 <div class="layout">
@@ -232,7 +245,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
 
 <script>
 "use strict";
-var VERSION="1.2.11", KEY="dokumen-notulensi-v1", NOMOR_BERSAMA_KEY="agronomis_nomor_surat_v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
+var VERSION="1.3.0", KEY="dokumen-notulensi-v1", NOMOR_BERSAMA_KEY="agronomis_nomor_surat_v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -247,7 +260,7 @@ function defaultLetterSettings(){
  return {kotaSurat:"Padang",pengirim:"",jabatanPengirim:"",nomorSuratBerikutnya:1,nomorSuratTahun:0,updatedAt:""};
 }
 function emptyState(){
- return {docs:[],minutes:[],actions:[],letters:[],letterSettings:defaultLetterSettings(),letterCounters:{},
+ return {docs:[],minutes:[],actions:[],letters:[],expenses:[],letterSettings:defaultLetterSettings(),letterCounters:{},
   checklist:{},tombstones:[],meta:{lastBackup:"",lastCheck:""}};
 }
 /* Penomoran surat bersama lintas sistem (keputusan ro 22 Dec 2026,
@@ -332,6 +345,8 @@ try{
    tidak diubah/dihapus. Penghitung disinkronkan dari kunci bersama
    (ambil terbesar) supaya surat pertama meneruskan urutan sistem lain. */
 if(!Array.isArray(state.letters))state.letters=[];
+if(!Array.isArray(state.expenses))state.expenses=[];
+state.expenses=state.expenses.map(normalisasiPengajuan);
 if(!state.letterSettings||typeof state.letterSettings!=="object")state.letterSettings=defaultLetterSettings();
 else{
  var _ls=state.letterSettings,_def=defaultLetterSettings();
@@ -640,8 +655,8 @@ function requireAdmin(aksi){
    tiap fungsi tetap penegak utama; sapuan ini hanya tampilan. */
 function tombolMutasi(onclick){
  var o=String(onclick||"");
- if(/delDoc|delMinute|delAction|delSuratBatal|confirmReset|doReset|confirmClearLog|doClearLog|runPendingDelete|openUserForm|saveUser|openResetPw|doResetPw|setUserAktif|delUser|kelolaPengguna|logAktivitas|exportLogCSV|savePengaturanSurat|confirmTimpaImport|applyImport\(\)/.test(o))return"admin";
- if(/openDocForm|openMinuteForm|openActionForm|saveDoc|saveMinute|saveAction|setActionStatus|toggleArchive|setCheck|addTopic|applyImportGabung|importFile|openLetterForm|saveLetter|confirmTerbitkanSurat|confirmBatalkanSurat|salinSurat|delSurat|runPendingSurat/.test(o))return"edit";
+ if(/delDoc|delMinute|delAction|delSuratBatal|delBiaya|confirmReset|doReset|confirmClearLog|doClearLog|runPendingDelete|openUserForm|saveUser|openResetPw|doResetPw|setUserAktif|delUser|kelolaPengguna|logAktivitas|exportLogCSV|savePengaturanSurat|confirmTimpaImport|applyImport\(\)/.test(o))return"admin";
+ if(/openDocForm|openMinuteForm|openActionForm|saveDoc|saveMinute|saveAction|setActionStatus|toggleArchive|setCheck|addTopic|applyImportGabung|importFile|openLetterForm|saveLetter|confirmTerbitkanSurat|confirmBatalkanSurat|salinSurat|delSurat|runPendingSurat|openBiayaForm|saveBiaya|setStatusBiaya|tambahBarisBiaya|hapusBarisBiaya/.test(o))return"edit";
  return null;
 }
 function applyAksesUI(){
@@ -933,6 +948,7 @@ var NAV=[
  ["dashboard","Dashboard","M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10"],
  ["dokumen","Dokumen","M6 2h9l5 5v15H6zM14 2v6h6"],
  ["surat","Surat Kerja","M4 6h16v12H4zM4 7l8 6 8-6"],
+ ["biaya","Pengajuan Biaya","M3 7h18v10H3zM3 10h18M7 15h4"],
  ["notulensi","Notulensi","M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"],
  ["tindak","Tindak Lanjut","M9 6h11M9 12h11M9 18h11M4 5l1 1 2-2M4 11l1 1 2-2M4 17l1 1 2-2"],
  ["arsip","Arsip","M3 8h18M5 8v12h14V8M3 4h18v4H3zM10 13h4"],
@@ -943,10 +959,10 @@ function icon(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 function overdue(){return state.actions.filter(function(a){return a.status!=="Selesai"&&daysTo(a.target)<0})}
 function openActions(){return state.actions.filter(function(a){return a.status!=="Selesai"})}
 function renderNav(){
- var counts={dokumen:state.docs.filter(function(d){return!d.archived}).length,surat:(state.letters||[]).filter(function(l){return l.status!=="batal"}).length,notulensi:state.minutes.filter(function(m){return!m.archived}).length,tindak:openActions().length,arsip:state.docs.filter(function(d){return d.archived}).length+state.minutes.filter(function(m){return m.archived}).length};
+ var counts={dokumen:state.docs.filter(function(d){return!d.archived}).length,surat:(state.letters||[]).filter(function(l){return l.status!=="batal"}).length,biaya:(state.expenses||[]).length,notulensi:state.minutes.filter(function(m){return!m.archived}).length,tindak:openActions().length,arsip:state.docs.filter(function(d){return d.archived}).length+state.minutes.filter(function(m){return m.archived}).length};
  var html=NAV.map(function(n){return '<button class="'+((view===n[0]||(n[0]==="lainnya"&&["infoLogin","logAktivitas","kelolaPengguna"].indexOf(view)>-1))?"on":"")+'" data-nav="'+n[0]+'">'+icon(n[2])+"<span>"+n[1]+"</span>"+(counts[n[0]]!=null?'<span class="cnt">'+counts[n[0]]+"</span>":"")+"</button>"}).join("");
  $("#sideNav").innerHTML=html;
- $("#bottomNav").innerHTML=NAV.map(function(n){return '<button class="'+((view===n[0]||(n[0]==="lainnya"&&["infoLogin","logAktivitas","kelolaPengguna"].indexOf(view)>-1))?"on":"")+'" data-nav="'+n[0]+'">'+icon(n[2])+"<span>"+n[1].replace("Dashboard","Beranda").replace("Tindak Lanjut","Tindak").replace("Surat Kerja","Surat").replace("Notulensi","Notulen")+"</span></button>"}).join("");
+ $("#bottomNav").innerHTML=NAV.map(function(n){return '<button class="'+((view===n[0]||(n[0]==="lainnya"&&["infoLogin","logAktivitas","kelolaPengguna"].indexOf(view)>-1))?"on":"")+'" data-nav="'+n[0]+'">'+icon(n[2])+"<span>"+n[1].replace("Dashboard","Beranda").replace("Tindak Lanjut","Tindak").replace("Surat Kerja","Surat").replace("Pengajuan Biaya","Biaya").replace("Notulensi","Notulen")+"</span></button>"}).join("");
  document.querySelectorAll("[data-nav]").forEach(function(b){b.onclick=function(){view=b.dataset.nav;detailMinute=null;render();window.scrollTo(0,0)}});
 }
 function matchQ(text){return !query||text.toLowerCase().indexOf(query.toLowerCase())>-1}
@@ -1609,6 +1625,610 @@ function pptLetterData(l){
 }
 
 
+/* ================== PENGAJUAN BIAYA (MEMO INTERNAL) ==================
+   Rancangan di-ACC ro 29 Dec 2026: menu terpisah dari Surat Kerja.
+   Kepala memo (kepada/dari/hal/tanggal/kegiatan/isi) + rincian biaya
+   per baris (item, harga satuan boleh kosong, jumlah, satuan,
+   keterangan, total baris). Total baris otomatis harga x jumlah bila
+   harga terisi; harga kosong = total baris manual. Status
+   Draft -> Diajukan -> Disetujui/Ditolak. Output pratinjau/PDF/Word:
+   halaman memo internal + halaman lampiran tabel rincian. Ikut
+   backup + Terima Update gabung (kind "expenses", tombstone).
+   Program real-empty: tidak ada data contoh di program. */
+var filterBiaya="Semua";
+var STATUS_BIAYA={draft:"Draft",diajukan:"Diajukan",disetujui:"Disetujui",ditolak:"Ditolak"};
+function statusBiayaLabel(s){return STATUS_BIAYA[s]||"Draft"}
+function angkaBiaya(v){
+ if(v==null||v==="")return null;
+ if(typeof v==="number")return isFinite(v)?v:null;
+ var s=String(v).replace(/rp/gi,"").replace(/\s+/g,"").trim();
+ if(!s)return null;
+ if(/,\d{1,4}$/.test(s))s=s.replace(/\./g,"").replace(",",".");
+ else s=s.replace(/\./g,"");
+ var n=parseFloat(s);
+ return isFinite(n)?n:null;
+}
+function fmtRp(n){
+ n=Math.round(+n||0);
+ return "Rp"+n.toLocaleString("id-ID");
+}
+function fmtJumlahBiaya(n){
+ n=+n||0;
+ return n.toLocaleString("id-ID",{maximumFractionDigits:4});
+}
+function normalisasiBarisBiaya(r){
+ r=r||{};
+ var harga=angkaBiaya(r.harga);
+ if(harga!=null&&harga<0)harga=null;
+ var jumlah=angkaBiaya(r.jumlah);
+ if(jumlah==null||jumlah<0)jumlah=1;
+ var total=angkaBiaya(r.total);
+ if(total==null||total<0)total=0;
+ if(harga!=null)total=Math.round(harga*jumlah);
+ return {item:typeof r.item==="string"?r.item:"",
+  harga:harga,jumlah:jumlah,
+  satuan:typeof r.satuan==="string"?r.satuan:"",
+  keterangan:typeof r.keterangan==="string"?r.keterangan:"",
+  total:Math.round(total)};
+}
+function totalBarisBiaya(r){
+ r=normalisasiBarisBiaya(r);
+ return r.harga!=null?Math.round(r.harga*r.jumlah):Math.round(r.total||0);
+}
+function normalisasiPengajuan(x){
+ x=x||{};
+ var items=(Array.isArray(x.items)?x.items:[]).map(normalisasiBarisBiaya)
+  .filter(function(r){return r.item.trim()||r.total>0});
+ return {id:typeof x.id==="string"&&x.id?x.id:uid("EXP"),
+  kepada:typeof x.kepada==="string"?x.kepada:"",
+  dari:typeof x.dari==="string"?x.dari:"",
+  hal:typeof x.hal==="string"?x.hal:"",
+  tanggal:/^\d{4}-\d{2}-\d{2}$/.test(x.tanggal)?x.tanggal:today(),
+  kegiatan:typeof x.kegiatan==="string"?x.kegiatan:"",
+  isi:typeof x.isi==="string"?x.isi:"",
+  status:STATUS_BIAYA[x.status]?x.status:"draft",
+  items:items,
+  dibuatOleh:typeof x.dibuatOleh==="string"?x.dibuatOleh:"",
+  updatedAt:typeof x.updatedAt==="string"?x.updatedAt:""};
+}
+function totalPengajuanBiaya(e){
+ return (e&&Array.isArray(e.items)?e.items:[]).reduce(function(s,r){return s+totalBarisBiaya(r)},0);
+}
+function biayaById(id){return (state.expenses||[]).find(function(x){return x.id===id})||null}
+function lampiranBiayaLabel(e){
+ return "1 (satu) berkas – Rincian Biaya"+(e&&e.kegiatan?" "+e.kegiatan:"");
+}
+function chipStatusBiaya(s){
+ if(s==="disetujui")return '<span class="chip">Disetujui</span>';
+ if(s==="ditolak")return '<span class="chip red">Ditolak</span>';
+ if(s==="diajukan")return '<span class="chip amber">Diajukan</span>';
+ return '<span class="chip grey">Draft</span>';
+}
+function biayaListHTML(){
+ var list=(state.expenses||[]).filter(function(e){
+  if(filterBiaya!=="Semua"&&statusBiayaLabel(e.status)!==filterBiaya)return false;
+  var teks=e.hal+" "+e.kepada+" "+e.dari+" "+e.kegiatan+" "+(e.items||[]).map(function(r){return r.item+" "+r.keterangan}).join(" ");
+  return matchQ(teks);
+ }).slice().sort(function(a,b){
+  var ka=(a.updatedAt||a.tanggal||""),kb=(b.updatedAt||b.tanggal||"");
+  return ka<kb?1:(ka>kb?-1:0);
+ });
+ if(!list.length)return '<div class="empty"><b>Belum ada pengajuan biaya</b>Buat pengajuan pertama dari tombol di atas: isi kepala memo, atur rincian biayanya, lalu unduh memo + lampirannya.</div>';
+ return list.map(function(e){
+  var aksi="";
+  if(e.status==="draft")aksi='<button class="btn sm" onclick="setStatusBiaya(\''+e.id+'\',\'diajukan\')">Ajukan</button>';
+  else if(e.status==="diajukan")aksi='<button class="btn sm" onclick="setStatusBiaya(\''+e.id+'\',\'disetujui\')">Disetujui</button>'
+   +'<button class="btn danger sm" onclick="setStatusBiaya(\''+e.id+'\',\'ditolak\')">Ditolak</button>'
+   +'<button class="btn ghost sm" onclick="setStatusBiaya(\''+e.id+'\',\'draft\')">Kembali Draft</button>';
+  else aksi='<button class="btn ghost sm" onclick="setStatusBiaya(\''+e.id+'\',\'diajukan\')">Kembali Diajukan</button>';
+  return '<div class="item"><div class="row" style="justify-content:space-between;align-items:flex-start">'
+  +'<h4 style="flex:1;min-width:180px">'+esc(e.hal||"Pengajuan Biaya")+'</h4>'+chipStatusBiaya(e.status)+'</div>'
+  +'<div class="meta">Kepada: <b>'+esc(e.kepada||"—")+'</b> • '+fmtDate(e.tanggal)
+  +(e.kegiatan?"<br>"+esc(e.kegiatan):"")
+  +'<br>Total: <b>'+fmtRp(totalPengajuanBiaya(e))+'</b> · '+(e.items||[]).length+' baris rincian</div>'
+  +'<div class="row" style="margin-top:10px">'
+  +'<button class="btn soft sm" onclick="openBiayaPreview(\''+e.id+'\')">Pratinjau</button>'
+  +'<button class="btn soft sm" onclick="exportBiayaWord(\''+e.id+'\')">Word</button>'
+  +'<button class="btn soft sm" onclick="exportBiayaPDF(\''+e.id+'\')">PDF</button>'
+  +'<button class="btn ghost sm" onclick="openBiayaForm(\''+e.id+'\')">Edit</button>'
+  +aksi
+  +(canAdmin()?'<button class="btn danger sm" onclick="delBiaya(\''+e.id+'\')">Hapus</button>':"")
+  +"</div></div>";
+ }).join("");
+}
+function vBiaya(){
+ var opts=["Semua","Draft","Diajukan","Disetujui","Ditolak"].map(function(s){
+  return '<option '+(filterBiaya===s?"selected":"")+">"+s+"</option>"}).join("");
+ var jml=function(st){return (state.expenses||[]).filter(function(e){return e.status===st}).length};
+ return head("Pengajuan Biaya","Memo internal pengajuan biaya: atur rincian per baris, total hitung otomatis, output memo + lampiran rincian siap unduh.",
+   '<button class="btn" onclick="openBiayaForm()">+ Buat Pengajuan</button>')
+ +'<p class="sub">'+jml("draft")+" draft · "+jml("diajukan")+" diajukan · "+jml("disetujui")+" disetujui · "+jml("ditolak")+" ditolak</p>"
+ +toolbar("Cari hal, kegiatan, kepada, item…",'<select onchange="filterBiaya=this.value;renderListOnly()" aria-label="Filter status pengajuan">'+opts+"</select>")
+ +'<div id="listArea">'+biayaListHTML()+"</div>";
+}
+function barisBiayaFormHTML(r){
+ r=normalisasiBarisBiaya(r||{item:"",harga:null,jumlah:1,satuan:"",keterangan:"",total:0});
+ var auto=r.harga!=null;
+ return '<div class="pb-row">'
+ +'<div class="f2"><div><label class="f">Item *</label><input class="t pb-item" value="'+esc(r.item)+'" placeholder="cth. BBM kendaraan"></div>'
+ +'<div><label class="f">Keterangan</label><input class="t pb-ket" value="'+esc(r.keterangan)+'" placeholder="cth. rute perjalanan"></div></div>'
+ +'<div class="pb-grid">'
+ +'<div><label class="f">Harga satuan (Rp)</label><input class="t pb-harga" inputmode="numeric" value="'+(auto?r.harga:"")+'" placeholder="kosong = total manual" oninput="hitungFormBiaya()"></div>'
+ +'<div><label class="f">Jumlah</label><input class="t pb-jumlah" inputmode="decimal" value="'+r.jumlah+'" oninput="hitungFormBiaya()"></div>'
+ +'<div><label class="f">Satuan</label><input class="t pb-satuan" value="'+esc(r.satuan)+'" placeholder="liter / orang / unit"></div>'
+ +'<div><label class="f">Total baris (Rp)</label><input class="t pb-total" inputmode="numeric" value="'+totalBarisBiaya(r)+'" '+(auto?"readonly":"")+' oninput="hitungFormBiaya()"></div>'
+ +'</div><div class="row" style="margin-top:8px;justify-content:space-between"><span class="meta pb-info">'+(auto?"Total otomatis: harga × jumlah":"Harga kosong: isi total baris manual")+'</span>'
+ +'<button type="button" class="btn danger sm" onclick="hapusBarisBiaya(this)">Hapus Baris</button></div></div>';
+}
+function hitungFormBiaya(){
+ var total=0;
+ document.querySelectorAll(".pb-row").forEach(function(row){
+  var harga=angkaBiaya(row.querySelector(".pb-harga").value);
+  var jumlah=angkaBiaya(row.querySelector(".pb-jumlah").value);
+  var totEl=row.querySelector(".pb-total"),info=row.querySelector(".pb-info");
+  if(harga!=null&&harga>=0){
+   var t=Math.round(harga*(jumlah==null||jumlah<0?0:jumlah));
+   totEl.value=t;totEl.readOnly=true;
+   if(info)info.textContent="Total otomatis: harga × jumlah";
+   total+=t;
+  }else{
+   totEl.readOnly=false;
+   if(info)info.textContent="Harga kosong: isi total baris manual";
+   var m=angkaBiaya(totEl.value);
+   total+=Math.round(m==null||m<0?0:m);
+  }
+ });
+ var el=document.getElementById("pb_total_semua");
+ if(el)el.textContent=fmtRp(total);
+ return total;
+}
+function tambahBarisBiaya(){
+ if(!requireEdit("mengatur rincian biaya"))return;
+ var wrap=document.getElementById("pb_rows");if(!wrap)return;
+ var div=document.createElement("div");
+ div.innerHTML=barisBiayaFormHTML(null);
+ wrap.appendChild(div.firstChild);
+ hitungFormBiaya();applyAksesUI();
+}
+function hapusBarisBiaya(btn){
+ if(!requireEdit("mengatur rincian biaya"))return;
+ var row=btn.closest(".pb-row");
+ if(row)row.remove();
+ hitungFormBiaya();
+}
+function openBiayaForm(id){
+ if(!requireEdit(id?"mengedit pengajuan biaya":"membuat pengajuan biaya"))return;
+ var e=id?biayaById(id):null;
+ if(id&&!e){toast("Pengajuan tidak ditemukan.");return}
+ if(!e)e={kepada:"",dari:currentUser()?currentUser().nama:"",hal:"Pengajuan Biaya ",
+  tanggal:localTodayISO(),kegiatan:"",isi:"",status:"draft",
+  items:[{item:"",harga:null,jumlah:1,satuan:"",keterangan:"",total:0}]};
+ var opts=Object.keys(STATUS_BIAYA).map(function(k){
+  return '<option value="'+k+'"'+(e.status===k?" selected":"")+">"+STATUS_BIAYA[k]+"</option>"}).join("");
+ openModal(formHead(id?"Edit Pengajuan Biaya":"Buat Pengajuan Biaya")
+ +'<div class="f2"><div><label class="f">Kepada Yth *</label><input class="t" id="pb_kepada" value="'+esc(e.kepada)+'" placeholder="cth. Ibu HRD / Management"></div>'
+ +'<div><label class="f">Dari</label><input class="t" id="pb_dari" value="'+esc(e.dari)+'" placeholder="Nama pengaju"></div></div>'
+ +'<div class="f2"><div><label class="f">Hal *</label><input class="t" id="pb_hal" value="'+esc(e.hal)+'" placeholder="cth. Pengajuan Biaya Perjalanan Dinas"></div>'
+ +'<div><label class="f">Tanggal</label><input class="t" type="date" id="pb_tanggal" value="'+esc(e.tanggal||localTodayISO())+'"></div></div>'
+ +'<label class="f">Kegiatan / lokasi</label><input class="t" id="pb_kegiatan" value="'+esc(e.kegiatan)+'" placeholder="cth. Survey lapangan di …">'
+ +'<label class="f">Isi memo</label><textarea class="t" id="pb_isi" style="min-height:120px" placeholder="Isi memo, pisahkan paragraf dengan baris kosong">'+esc(e.isi)+"</textarea>"
+ +'<label class="f">Status</label><select class="t" id="pb_status">'+opts+"</select>"
+ +'<h4 style="margin:18px 0 4px">Rincian biaya</h4>'
+ +'<p class="meta">Harga satuan terisi = total baris otomatis harga × jumlah. Harga dikosongkan = total baris diisi manual (untuk item tanpa harga satuan).</p>'
+ +'<div id="pb_rows">'+(e.items&&e.items.length?e.items:[null]).map(barisBiayaFormHTML).join("")+"</div>"
+ +'<div class="row" style="margin-top:10px;justify-content:space-between"><button type="button" class="btn soft sm" onclick="tambahBarisBiaya()">+ Tambah Baris</button>'
+ +'<b>Total Keseluruhan: <span id="pb_total_semua">'+fmtRp(totalPengajuanBiaya(e))+"</span></b></div>"
+ +'<div class="row" style="margin-top:16px"><button class="btn" onclick="saveBiaya(\''+(id||"")+'\')">Simpan Pengajuan</button>'
+ +'<button class="btn ghost" onclick="closeModal()">Batal</button></div>');
+ $("#sheet").classList.add("wide");
+ hitungFormBiaya();applyAksesUI();
+}
+function saveBiaya(id){
+ if(!requireEdit(id?"mengedit pengajuan biaya":"membuat pengajuan biaya"))return;
+ var kepada=$("#pb_kepada").value.trim(),hal=$("#pb_hal").value.trim();
+ if(!kepada||!hal){toast("Kepada Yth dan Hal wajib diisi.");return}
+ var items=[];
+ document.querySelectorAll(".pb-row").forEach(function(row){
+  var item=row.querySelector(".pb-item").value.trim();
+  if(!item)return;
+  items.push(normalisasiBarisBiaya({item:item,
+   harga:angkaBiaya(row.querySelector(".pb-harga").value),
+   jumlah:angkaBiaya(row.querySelector(".pb-jumlah").value),
+   satuan:row.querySelector(".pb-satuan").value.trim(),
+   keterangan:row.querySelector(".pb-ket").value.trim(),
+   total:angkaBiaya(row.querySelector(".pb-total").value)}));
+ });
+ if(!items.length){toast("Isi minimal satu baris rincian biaya.");return}
+ var tanggal=$("#pb_tanggal").value;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(tanggal))tanggal=localTodayISO();
+ var data={kepada:kepada,dari:$("#pb_dari").value.trim(),hal:hal,tanggal:tanggal,
+  kegiatan:$("#pb_kegiatan").value.trim(),isi:$("#pb_isi").value.trim(),
+  status:STATUS_BIAYA[$("#pb_status").value]?$("#pb_status").value:"draft",items:items};
+ var e=id?biayaById(id):null;
+ if(!e){
+  e=Object.assign({id:uid("EXP"),dibuatOleh:currentUser()?currentUser().nama:""},data);
+  state.expenses.unshift(e);
+ }else Object.assign(e,data);
+ capWaktu(e);
+ save();
+ addLog("Data",id?"Pengajuan biaya diedit":"Pengajuan biaya dibuat",
+  '"'+hal+'" kepada '+kepada+", total "+fmtRp(totalPengajuanBiaya(e))+", status "+statusBiayaLabel(e.status)+".");
+ closeModal();view="biaya";render();
+ toast("Pengajuan tersimpan, total "+fmtRp(totalPengajuanBiaya(e))+". Tekan Pratinjau/PDF untuk output memo + lampiran.");
+}
+function setStatusBiaya(id,status){
+ if(!requireEdit("mengubah status pengajuan biaya"))return;
+ var e=biayaById(id);if(!e||!STATUS_BIAYA[status])return;
+ var lama=statusBiayaLabel(e.status);
+ e.status=status;capWaktu(e);save();
+ addLog("Data","Status pengajuan biaya berubah",
+  '"'+e.hal+'" '+lama+" → "+statusBiayaLabel(status)+", total "+fmtRp(totalPengajuanBiaya(e))+".");
+ view="biaya";render();
+ toast("Status pengajuan: "+statusBiayaLabel(status)+".");
+}
+function delBiaya(id){
+ if(!requireAdmin("menghapus pengajuan biaya"))return;
+ var e=biayaById(id);if(!e)return;
+ confirmSurat("Hapus Pengajuan Biaya?",
+  "Pengajuan <b>"+esc(e.hal)+"</b> kepada <b>"+esc(e.kepada)+"</b> (total "+fmtRp(totalPengajuanBiaya(e))+") akan dihapus dari perangkat ini. Tindakan ini tidak bisa dibatalkan.",
+  "Ya, Hapus Pengajuan",function(){
+   if(!requireAdmin("menghapus pengajuan biaya"))return;
+   var x=biayaById(id);if(!x)return;
+   state.expenses=state.expenses.filter(function(y){return y.id!==id});
+   catatTombstone("expenses",id,x.hal||"");
+   save();addLog("Data","Pengajuan biaya dihapus",'"'+x.hal+'" kepada '+x.kepada+" dihapus admin utama.");
+   closeModal();view="biaya";render();toast("Pengajuan biaya dihapus.");
+  });
+}
+function tabelRincianBiayaHTML(e){
+ var rows=(e.items||[]).map(function(r,i){
+  r=normalisasiBarisBiaya(r);
+  return "<tr><td>"+(i+1)+"</td><td>"+esc(r.item)+"</td>"
+  +'<td class="num">'+(r.harga!=null?fmtRp(r.harga):"—")+"</td>"
+  +'<td class="num">'+fmtJumlahBiaya(r.jumlah)+(r.satuan?" "+esc(r.satuan):"")+"</td>"
+  +'<td class="num">'+fmtRp(totalBarisBiaya(r))+"</td>"
+  +"<td>"+esc(r.keterangan)+"</td></tr>";
+ }).join("");
+ return '<table class="rincian-biaya"><thead><tr><th>No</th><th>Item</th><th>Harga Satuan</th><th>Jumlah</th><th>Total</th><th>Keterangan</th></tr></thead>'
+ +"<tbody>"+rows
+ +'<tr class="total-row"><td></td><td><b>Total Keseluruhan</b></td><td></td><td></td><td class="num"><b>'+fmtRp(totalPengajuanBiaya(e))+"</b></td><td></td></tr>"
+ +"</tbody></table>";
+}
+function ttdBiayaHTML(e){
+ return '<div class="ttd-dua"><div><p>Padang, '+fmtTanggalSurat(e.tanggal)+"</p>"
+ +'<p style="margin-top:26px">Dibuat oleh,</p><div class="ttd-space"></div>'
+ +'<p style="margin-bottom:0">'+esc(e.dari||"..............................")+"</p></div>"
+ +'<div><p>&nbsp;</p><p style="margin-top:26px">Menyetujui,</p><div class="ttd-space"></div>'
+ +'<p style="margin-bottom:0">Management</p></div></div>';
+}
+function biayaHTML(e){
+ var meta=[["Kepada Yth",e.kepada],["Dari",e.dari],["Hal",e.hal],
+  ["Lampiran",lampiranBiayaLabel(e)],["Tanggal",fmtTanggalSurat(e.tanggal)]]
+  .map(function(r){return '<tr><td class="lbl" style="width:92px">'+r[0]+'</td><td class="sep">:</td><td>'+esc(r[1]||"—")+"</td></tr>"}).join("");
+ return '<article class="surat-kerja" aria-label="Pratinjau memo pengajuan biaya">'
+ +'<div class="kop-surat"><img src="'+KOP_SURAT_ATAS+'" alt="Kop surat PT. Tazar Guna Mandiri"></div>'
+ +'<div class="isi-surat"><p class="memo-judul">MEMO INTERNAL</p>'
+ +'<table class="meta-surat">'+meta+"</table>"
+ +"<p>Dengan Hormat,</p>"
+ +paragrafSuratHTML(e.isi)
+ +ttdBiayaHTML(e)
+ +"</div>"
+ +'<div class="kaki-surat"><img src="'+KOP_SURAT_BAWAH+'" alt="Alamat perusahaan"></div></article>'
+ +'<article class="surat-kerja halaman-lampiran" aria-label="Lampiran rincian biaya">'
+ +'<div class="kop-surat"><img src="'+KOP_SURAT_ATAS+'" alt="Kop surat PT. Tazar Guna Mandiri"></div>'
+ +'<div class="isi-surat"><p class="memo-judul">'+esc(e.hal||"Rincian Biaya")+"</p>"
+ +(e.kegiatan?'<p style="text-align:center">'+esc(e.kegiatan)+"</p>":"")
+ +tabelRincianBiayaHTML(e)
+ +ttdBiayaHTML(e)
+ +"</div>"
+ +'<div class="kaki-surat"><img src="'+KOP_SURAT_BAWAH+'" alt="Alamat perusahaan"></div></article>';
+}
+function openBiayaPreview(id){
+ var e=biayaById(id);if(!e){toast("Pengajuan tidak ditemukan.");return}
+ openModal('<div class="row no-print" style="justify-content:space-between;margin-bottom:14px">'
+  +"<h3>Pratinjau Memo + Lampiran</h3>"+'<div class="row">'
+  +'<button class="btn sm" onclick="exportBiayaPDF(\''+e.id+'\')">Unduh PDF</button>'
+  +'<button class="btn soft sm" onclick="exportBiayaWord(\''+e.id+'\')">Unduh Word</button>'
+  +'<button class="btn ghost sm" onclick="closeModal()">✕ Tutup</button></div></div>'
+  +'<div class="surat-wrap">'+biayaHTML(e)+"</div>");
+ $("#sheet").classList.add("wide");document.body.classList.add("rpt-open");
+ $("#sheet").scrollTop=0;
+}
+function namaFileBiaya(e,ext){
+ return "Pengajuan_Biaya_"+slugName(e.hal||"pengajuan")+"."+ext;
+}
+function docxBiaya(e){
+ var CW=9638;
+ var doc=buatDocx((e.hal||"Pengajuan Biaya")+" — Memo Internal + Lampiran Rincian");
+ var F="Times New Roman";
+ function P(runs,o){
+  o=o||{};
+  doc.body.push(dxPara(runs,{align:o.align,before:o.before||0,
+   after:o.after!=null?o.after:240,line:360,left:o.left,keepNext:o.keepNext,
+   pageBreakBefore:o.pageBreakBefore}));
+ }
+ function R(t,o){o=o||{};o.font=F;if(!o.sz)o.sz=24;return dxRun(t,o)}
+ function paragraf(teks){
+  String(teks||"").split(/\n\s*\n/).map(function(p){return p.trim()}).filter(Boolean)
+   .forEach(function(p){P(R(p),{align:"both"})});
+ }
+ function kopFooter(){
+  var kop=doc.addImage(KOP_SURAT_ATAS);
+  if(kop)doc.body.push(doc.imagePara(kop,CW,{after:240}));
+  else P(R("PT. TAZAR GUNA MANDIRI",{b:true,sz:30,color:"14532D"}),{align:"center"});
+ }
+ function ttd(){
+  var rows=[["Padang, "+fmtTanggalSurat(e.tanggal),""],
+   ["Dibuat oleh,","Menyetujui,"],
+   ["",""],
+   [e.dari||"..............................","Management"]]
+   .map(function(r,ri){
+    return r.map(function(c){
+     return {paras:[dxPara(R(c),{after:ri===2?960:120,line:360})]};
+    });
+   });
+  doc.body.push(dxTable(rows,[Math.round(CW/2),CW-Math.round(CW/2)],
+   {cellMar:{top:0,left:0,bottom:0,right:0},
+    borders:{top:["nil",0,"auto"],left:["nil",0,"auto"],bottom:["nil",0,"auto"],
+     right:["nil",0,"auto"],insideH:["nil",0,"auto"],insideV:["nil",0,"auto"]}}));
+ }
+ kopFooter();
+ P(R("MEMO INTERNAL",{b:true,sz:28}),{align:"center",after:360});
+ var metaRows=[["Kepada Yth",e.kepada],["Dari",e.dari],["Hal",e.hal],
+  ["Lampiran",lampiranBiayaLabel(e)],["Tanggal",fmtTanggalSurat(e.tanggal)]]
+  .map(function(r){
+   return[{paras:[dxPara(R(r[0]),{after:0,line:360})]},
+    {paras:[dxPara(R(":"),{after:0,line:360})]},
+    {paras:[dxPara(R(r[1]||"—"),{after:0,line:360})]}];
+  });
+ doc.body.push(dxTable(metaRows,[1500,240,CW-1500-240],
+  {cellMar:{top:0,left:0,bottom:0,right:0},
+   borders:{top:["nil",0,"auto"],left:["nil",0,"auto"],bottom:["nil",0,"auto"],
+    right:["nil",0,"auto"],insideH:["nil",0,"auto"],insideV:["nil",0,"auto"]}}));
+ doc.body.push(dxPara("",{after:120}));
+ P(R("Dengan Hormat,"));
+ paragraf(e.isi);
+ ttd();
+ /* Halaman lampiran rincian */
+ doc.body.push(dxPara("",{after:0,line:240,pageBreakBefore:true}));
+ kopFooter();
+ P(R(e.hal||"Rincian Biaya",{b:true,sz:26}),{align:"center",after:120});
+ if(e.kegiatan)P(R(e.kegiatan),{align:"center",after:240});
+ function sel(t,o){
+  o=o||{};
+  return {paras:[dxPara(R(t,{b:!!o.b,sz:22}),{align:o.align,after:0,line:300})]};
+ }
+ var tabelRows=[[sel("No",{b:true}),sel("Item",{b:true}),sel("Harga Satuan",{b:true,align:"center"}),
+   sel("Jumlah",{b:true,align:"center"}),sel("Total",{b:true,align:"center"}),sel("Keterangan",{b:true})]];
+ (e.items||[]).forEach(function(r,i){
+  r=normalisasiBarisBiaya(r);
+  tabelRows.push([sel(String(i+1)),sel(r.item),
+   sel(r.harga!=null?fmtRp(r.harga):"—",{align:"right"}),
+   sel(fmtJumlahBiaya(r.jumlah)+(r.satuan?" "+r.satuan:""),{align:"right"}),
+   sel(fmtRp(totalBarisBiaya(r)),{align:"right"}),
+   sel(r.keterangan)]);
+ });
+ tabelRows.push([sel(""),sel("Total Keseluruhan",{b:true}),sel(""),sel(""),
+  sel(fmtRp(totalPengajuanBiaya(e)),{b:true,align:"right"}),sel("")]);
+ doc.body.push(dxTable(tabelRows,[520,2600,1500,1100,1600,2318],
+  {headerRow:true,cantSplit:true,cellMar:{top:60,left:90,bottom:60,right:90},
+   borders:{top:["single",6,"333333"],left:["single",6,"333333"],bottom:["single",6,"333333"],
+    right:["single",6,"333333"],insideH:["single",6,"333333"],insideV:["single",6,"333333"]}}));
+ doc.body.push(dxPara("",{after:240}));
+ ttd();
+ var kaki=doc.addImage(KOP_SURAT_BAWAH);
+ if(kaki)doc.body.push(doc.imagePara(kaki,Math.round(CW*0.76),{before:540,after:0}));
+ return doc;
+}
+function exportBiayaWord(id){
+ var e=biayaById(id);if(!e)return;
+ download(namaFileBiaya(e,"docx"),
+  docxBiaya(e).blob({top:1020,right:1134,bottom:1020,left:1134}));
+ addLog("Ekspor","Ekspor Word pengajuan biaya",'"'+e.hal+'" total '+fmtRp(totalPengajuanBiaya(e))+" diunduh sebagai Word memo + lampiran (.docx).");
+ toast("Word memo + lampiran diunduh.");
+}
+async function makeBiayaPDF(e){
+ var kop=await prepPhotoPDF(KOP_SURAT_ATAS),kaki=await prepPhotoPDF(KOP_SURAT_BAWAH);
+ if(kop)kop.name="Kop";if(kaki)kaki.name="Kaki";
+ var PW=595.28,PH=841.89,M=64,CW=PW-2*M;
+ var pages=[],ops=[],y=0;
+ var FONTS={times:"F4",timesB:"F3",timesI:"F5",helvB:"F2"};
+ function n(v){return Math.round(v*100)/100}
+ function rgb(hex){var v=parseInt(hex.slice(1),16);return n(((v>>16)&255)/255)+" "+n(((v>>8)&255)/255)+" "+n((v&255)/255)}
+ function text(s,x,top,font,size,color,align,tw){
+  s=String(s==null?"":s);
+  var w=pdfTextW(s,font,size);
+  if(align==="center")x-=w/2;else if(align==="right")x-=w;
+  ops.push("BT /"+FONTS[font]+" "+size+" Tf "+n(tw||0)+" Tw "+rgb(color||"#000000")+" rg 1 0 0 1 "+n(x)+" "+n(PH-top)+" Tm ("+pdfEsc(s)+") Tj ET");
+ }
+ function gambar(img,x,top,w){
+  var h=w*img.h/img.w;
+  ops.push("q "+n(w)+" 0 0 "+n(h)+" "+n(x)+" "+n(PH-top-h)+" cm /"+img.name+" Do Q");
+  return h;
+ }
+ function kakiHalaman(){
+  if(kaki){var w=CW*0.76;gambar(kaki,M+(CW-w)/2,PH-64-(w*kaki.h/kaki.w),w)}
+ }
+ function kopHalaman(){
+  if(kop){y=36+gambar(kop,M-8,36,CW+16)+22}
+  else{y=56;text("PT. TAZAR GUNA MANDIRI",PW/2,y,"timesB",15,"#14532d","center");y+=26}
+ }
+ function newPage(){
+  kakiHalaman();pages.push(ops);ops=[];kopHalaman();
+ }
+ function ensure(h){if(y+h>PH-110)newPage()}
+ var TIMES_W=[250,333,408,500,500,833,778,180,333,333,500,564,250,333,250,278,500,500,500,500,500,500,500,500,500,500,278,278,564,564,564,444,921,722,667,667,722,611,556,722,722,333,389,722,611,889,722,722,556,722,667,556,611,722,722,944,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+ function timesW(t,size){
+  var khusus={"—":1000,"–":500,"‘":333,"’":333,"“":444,"”":444,"•":350,"…":1000,"·":333};
+  var w=0;
+  String(t==null?"":t).split("").forEach(function(c){
+   var code=c.charCodeAt(0);
+   w+=(code>=32&&code<=126)?TIMES_W[code-32]:(khusus[c]!=null?khusus[c]:500);
+  });
+  return w*size/1000;
+ }
+ function wrapJustify(baris){
+  var words=String(baris==null?"":baris).split(/\s+/).filter(Boolean),lines=[],cur="";
+  function fits(t){return timesW(t,12)<=CW}
+  words.forEach(function(word){
+   while(!fits(word)&&word.length>1){
+    var cut=word.length-1;while(cut>1&&!fits(word.slice(0,cut)))cut--;
+    if(cur){lines.push(cur);cur=""}
+    lines.push(word.slice(0,cut));word=word.slice(cut);
+   }
+   if(!cur)cur=word;
+   else if(fits(cur+" "+word))cur+=" "+word;
+   else{lines.push(cur);cur=word}
+  });
+  if(cur)lines.push(cur);
+  return lines.length?lines:[""];
+ }
+ function para(teks,opts){
+  opts=opts||{};
+  String(teks||"").split(/\n\s*\n/).map(function(p){return p.trim()}).filter(Boolean).forEach(function(p){
+   p.split("\n").forEach(function(baris){
+    var barisLines=opts.justify?wrapJustify(baris):pdfWrap(baris,CW,opts.font||"times",12);
+    barisLines.forEach(function(ln,li){
+     ensure(17);y+=12;
+     if(opts.justify&&li<barisLines.length-1){
+      var gaps=(ln.match(/ /g)||[]).length;
+      var tw=gaps?Math.max(0,(CW-timesW(ln,12))/gaps):0;
+      text(ln,M,y,opts.font||"times",12,opts.color,null,tw);
+     }else{
+      text(ln,opts.x||M,y,opts.font||"times",12,opts.color,opts.align);
+     }
+     y+=5;
+    });
+   });
+   y+=7;
+  });
+ }
+ function ttdPDF(){
+  ensure(150);y+=14;
+  var tx=M+CW*0.55,top=y;
+  text("Padang, "+fmtTanggalSurat(e.tanggal),M,top,"times",12);
+  text("Dibuat oleh,",M,top+34,"times",12);
+  text("Menyetujui,",tx,top+34,"times",12);
+  text(e.dari||"..............................",M,top+110,"times",12);
+  text("Management",tx,top+110,"times",12);
+  y=top+126;
+ }
+ /* Halaman memo */
+ kopHalaman();
+ ensure(24);y+=16;text("MEMO INTERNAL",PW/2,y,"timesB",14,null,"center");y+=18;
+ [["Kepada Yth",e.kepada],["Dari",e.dari],["Hal",e.hal],
+  ["Lampiran",lampiranBiayaLabel(e)],["Tanggal",fmtTanggalSurat(e.tanggal)]].forEach(function(r){
+  pdfWrap(r[1]||"—",CW-112,"times",12).forEach(function(ln,i){
+   ensure(17);y+=12;
+   if(i===0){text(r[0],M,y,"times",12);text(":",M+92,y,"times",12)}
+   text(ln,M+108,y,"times",12);y+=5;
+  });
+ });
+ y+=12;
+ para("Dengan Hormat,");
+ para(e.isi,{justify:true});
+ ttdPDF();
+ /* Halaman lampiran rincian */
+ newPage();
+ pdfWrap(e.hal||"Rincian Biaya",CW,"timesB",13).forEach(function(ln){
+  ensure(20);y+=14;text(ln,PW/2,y,"timesB",13,null,"center");y+=6;
+ });
+ if(e.kegiatan){
+  pdfWrap(e.kegiatan,CW,"times",11).forEach(function(ln){
+   ensure(16);y+=12;text(ln,PW/2,y,"times",11,null,"center");y+=4;
+  });
+ }
+ y+=12;
+ var cols=[28,150,78,62,82,67]; /* total = CW 467 */
+ var colX=[];cols.reduce(function(s,w,i){colX[i]=M+s;return s+w},0);
+ function garis(x1,y1,x2,y2){
+  ops.push("0.6 w 0.2 0.2 0.2 RG "+n(x1)+" "+n(PH-y1)+" m "+n(x2)+" "+n(PH-y2)+" l S");
+ }
+ function selBaris(cells,opts){
+  opts=opts||{};
+  var font=opts.bold?"timesB":"times",size=10.5;
+  var wrapped=cells.map(function(c,i){
+   return pdfWrap(c,cols[i]-10,font,size);
+  });
+  var lines=Math.max.apply(null,wrapped.map(function(w){return w.length}).concat([1]));
+  var h=lines*13+9;
+  if(y+h>PH-110){newPage();if(!opts.header)selBaris(["No","Item","Harga Satuan","Jumlah","Total","Keterangan"],{bold:true,header:true,shade:true})}
+  var top=y;
+  if(opts.shade){
+   ops.push("0.93 0.96 0.92 rg "+n(M)+" "+n(PH-top-h)+" "+n(CW)+" "+n(h)+" re f");
+  }
+  wrapped.forEach(function(w,i){
+   w.forEach(function(ln,li){
+    var align=(i===2||i===3||i===4)?"right":null;
+    var x=align==="right"?colX[i]+cols[i]-5:colX[i]+5;
+    text(ln,x,top+15+li*13,font,size,null,align);
+   });
+  });
+  for(var i=0;i<=cols.length;i++){
+   var x=i<cols.length?colX[i]:M+CW;
+   garis(x,top,x,top+h);
+  }
+  garis(M,top,M+CW,top);
+  garis(M,top+h,M+CW,top+h);
+  y=top+h;
+ }
+ selBaris(["No","Item","Harga Satuan","Jumlah","Total","Keterangan"],{bold:true,header:true,shade:true});
+ (e.items||[]).forEach(function(r,i){
+  r=normalisasiBarisBiaya(r);
+  selBaris([String(i+1),r.item,
+   r.harga!=null?fmtRp(r.harga):"—",
+   fmtJumlahBiaya(r.jumlah)+(r.satuan?" "+r.satuan:""),
+   fmtRp(totalBarisBiaya(r)),r.keterangan]);
+ });
+ selBaris(["","Total Keseluruhan","","",fmtRp(totalPengajuanBiaya(e)),""],{bold:true,shade:true});
+ ttdPDF();
+ kakiHalaman();pages.push(ops);
+ var imgObjs=[kop,kaki].filter(Boolean);
+ var fontNames=["Helvetica","Helvetica-Bold","Times-Bold","Times-Roman","Times-Italic"];
+ var firstPageObj=3+fontNames.length+imgObjs.length;
+ var kids=pages.map(function(_,i){return (firstPageObj+i*2)+" 0 R"}).join(" ");
+ var xobj=imgObjs.length?" /XObject << "+imgObjs.map(function(p){return "/"+p.name+" "+(3+fontNames.length+imgObjs.indexOf(p))+" 0 R"}).join(" ")+" >>":"";
+ var objs=[];
+ objs.push({body:"<< /Type /Catalog /Pages 2 0 R >>"});
+ objs.push({body:"<< /Type /Pages /Kids ["+kids+"] /Count "+pages.length+" >>"});
+ fontNames.forEach(function(f){
+  objs.push({body:"<< /Type /Font /Subtype /Type1 /BaseFont /"+f+" /Encoding /WinAnsiEncoding >>"});
+ });
+ imgObjs.forEach(function(p){
+  objs.push({dict:"<< /Type /XObject /Subtype /Image /Width "+p.w+" /Height "+p.h
+   +" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+p.bytes.length+" >>",
+   stream:p.bytes});
+ });
+ pages.forEach(function(pageOps,i){
+  var content=pageOps.join("\n");
+  objs.push({body:"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+PW+" "+PH+"] /Contents "+(firstPageObj+i*2+1)
+   +" 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R >>"+xobj+" >> >>"});
+  objs.push({dict:"<< /Length "+content.length+" >>",stream:new TextEncoder().encode(content)});
+ });
+ var parts=[],offsets=[],len=0,enc=new TextEncoder();
+ function pushStr(s){var b=enc.encode(s);parts.push(b);len+=b.length}
+ function pushBytes(b){parts.push(b);len+=b.length}
+ pushStr("%PDF-1.4\n");
+ objs.forEach(function(o,i){
+  offsets.push(len);
+  pushStr((i+1)+" 0 obj\n");
+  if(o.stream){pushStr(o.dict+"\nstream\n");pushBytes(o.stream);pushStr("\nendstream\nendobj\n")}
+  else pushStr(o.body+"\nendobj\n");
+ });
+ var xref=len;
+ pushStr("xref\n0 "+(objs.length+1)+"\n0000000000 65535 f \n");
+ offsets.forEach(function(off){pushStr(String(off).padStart(10,"0")+" 00000 n \n")});
+ pushStr("trailer\n<< /Size "+(objs.length+1)+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");
+ return new Blob(parts,{type:"application/pdf"});
+}
+async function exportBiayaPDF(id){
+ var e=biayaById(id);if(!e)return;
+ download(namaFileBiaya(e,"pdf"),await makeBiayaPDF(e));
+ addLog("Ekspor","Ekspor PDF pengajuan biaya",'"'+e.hal+'" total '+fmtRp(totalPengajuanBiaya(e))+" diunduh sebagai PDF memo + lampiran.");
+ toast("PDF memo + lampiran diunduh.");
+}
+
+
 function vEkspor(){
  return head("Ekspor","Hasilkan dokumen siap kirim dan paket arsip lengkap.")
  +'<div class="grid2">'
@@ -1633,7 +2253,8 @@ var CHECKS=[
  ["backup","Backup & Terima Update","Unduh backup JSON lalu impor: pratinjau gabung tambah/perbarui/tetap/hapus, atau timpa semua."],
  ["offline","Mode offline / PWA","Setelah terpasang, aplikasi terbuka tanpa internet."],
  ["login-log","Login, Info Login & Log","Login admin, login gagal tercatat tanpa password, Kelola Pengguna, ekspor/hapus log."],
- ["surat-kerja","Surat Kerja bernomor","Draft tidak mengambil nomor, Terbitkan mengambil nomor urutan bersama, pratinjau/Word/PDF berkop, surat batal bertanda."]
+ ["surat-kerja","Surat Kerja bernomor","Draft tidak mengambil nomor, Terbitkan mengambil nomor urutan bersama, pratinjau/Word/PDF berkop, surat batal bertanda."],
+ ["pengajuan-biaya","Pengajuan Biaya + lampiran","Rincian per baris hitung otomatis/manual, status draft-diajukan-disetujui/ditolak, output memo + lampiran PDF/Word."]
 ];
 function vLainnya(){
  var u=currentUser();
@@ -1644,7 +2265,7 @@ function vLainnya(){
  +(canAdmin()?'<button class="btn soft" onclick="goView(\'kelolaPengguna\')">Kelola Pengguna</button>':"")
  +'<button class="btn danger" onclick="doLogout()">Keluar</button></div></div>' 
  +'<div class="grid2"><div>'
- +'<div class="card"><h3>Backup Terpadu &amp; Terima Update</h3><p class="sub">Satu file JSON berisi dokumen, notulensi, tindak lanjut, surat kerja + pengaturan surat + penghitung nomor bersama, checklist, catatan hapus, dan lampiran/foto dari gudang berkas, lengkap dengan checksum. Impor menampilkan pratinjau gabung dulu: data baru ditambah, yang sama diperbarui menurut terakhir diubah, yang cuma di perangkat ini tetap, yang sudah dihapus di file ikut terhapus — atau pilih Timpa Semua cara lama.'+(state.meta.lastBackup?"<br>Backup terakhir: <b>"+esc(state.meta.lastBackup)+"</b>":"")+'</p><div class="row">'
+ +'<div class="card"><h3>Backup Terpadu &amp; Terima Update</h3><p class="sub">Satu file JSON berisi dokumen, notulensi, tindak lanjut, surat kerja, pengajuan biaya + pengaturan surat + penghitung nomor bersama, checklist, catatan hapus, dan lampiran/foto dari gudang berkas, lengkap dengan checksum. Impor menampilkan pratinjau gabung dulu: data baru ditambah, yang sama diperbarui menurut terakhir diubah, yang cuma di perangkat ini tetap, yang sudah dihapus di file ikut terhapus — atau pilih Timpa Semua cara lama.'+(state.meta.lastBackup?"<br>Backup terakhir: <b>"+esc(state.meta.lastBackup)+"</b>":"")+'</p><div class="row">'
  +'<button class="btn" onclick="exportBackup()">Unduh Backup JSON</button>'
  +(canEdit()?'<button class="btn soft" onclick="document.getElementById(\'importFile\').click()">Impor / Pulihkan</button>':'<span class="meta">Impor/pulihkan hanya untuk hak bisa edit.</span>')
  +'</div>'
@@ -1666,7 +2287,7 @@ function render(){
  renderUserChip();renderNav();
  if(!u){$("#app").innerHTML=vLogin();return}
  if((view==="kelolaPengguna")&&!canAdmin())view="infoLogin";
- var fn={dashboard:vDashboard,dokumen:vDokumen,surat:vSurat,notulensi:vNotulensi,tindak:vTindak,arsip:vArsip,ekspor:vEkspor,lainnya:vLainnya,infoLogin:vInfoLogin,logAktivitas:vLog,kelolaPengguna:vKelolaPengguna}[view]||vDashboard;
+ var fn={dashboard:vDashboard,dokumen:vDokumen,surat:vSurat,biaya:vBiaya,notulensi:vNotulensi,tindak:vTindak,arsip:vArsip,ekspor:vEkspor,lainnya:vLainnya,infoLogin:vInfoLogin,logAktivitas:vLog,kelolaPengguna:vKelolaPengguna}[view]||vDashboard;
  $("#app").innerHTML=(canEdit()?"":'<div class="note" style="margin-bottom:14px"><b>Mode lihat saja.</b> Anda melihat data bersama tim — tambah, edit, hapus, impor, dan reset ditolak. Melihat, mencari, memfilter, dan mengekspor tetap bisa.</div>')+fn();
  applyAksesUI();
 }
@@ -1676,6 +2297,7 @@ function renderListOnly(){
  else if(view==="notulensi")el.innerHTML=minuteList(state.minutes.filter(function(m){return!m.archived&&matchQ(m.title+" "+m.place+" "+m.participants+" "+m.agenda)}));
  else if(view==="tindak")el.innerHTML=actionList();
  else if(view==="surat")el.innerHTML=suratListHTML();
+ else if(view==="biaya")el.innerHTML=biayaListHTML();
  else{render();return}
  applyAksesUI();
 }
@@ -1687,7 +2309,8 @@ $("#gsearch").addEventListener("input",function(e){
    var inDoc=state.docs.some(function(d){return matchQ(d.title+" "+d.cat)});
    var inAct=state.actions.some(function(a){return matchQ(a.title+" "+a.pic)});
    var inSurat=(state.letters||[]).some(function(l){return matchQ((l.nomor||"")+" "+(l.hal||"")+" "+(l.tujuan||""))});
-   view=inSurat?"surat":(inMin?"notulensi":(inDoc?"dokumen":(inAct?"tindak":"notulensi")));detailMinute=null;
+   var inBiaya=(state.expenses||[]).some(function(e){return matchQ(e.hal+" "+e.kepada+" "+e.kegiatan)});
+   view=inBiaya?"biaya":(inSurat?"surat":(inMin?"notulensi":(inDoc?"dokumen":(inAct?"tindak":"notulensi"))));detailMinute=null;
  }
  render();
  var gs=$("#gsearch");gs.focus();gs.setSelectionRange(gs.value.length,gs.value.length);
@@ -1825,8 +2448,8 @@ function delDoc(id){if(!requireAdmin("menghapus dokumen"))return;pendingDelete=f
 function delMinute(id){if(!requireAdmin("menghapus notulensi"))return;pendingDelete=function(){if(!requireAdmin("menghapus notulensi"))return;var xm=state.minutes.find(function(y){return y.id===id});state.minutes=state.minutes.filter(function(x){return x.id!==id});catatTombstone("minutes",id,xm?xm.title:"");addLog("Data","Notulensi dihapus","Notulensi \""+(xm?xm.title:id)+"\" dihapus.");state.actions.forEach(function(a){if(a.minuteId===id)a.minuteId=""});detailMinute=null;save();closeModal();render();toast("Notulensi dihapus.")};confirmBox("Hapus Notulensi?","Notulensi dihapus. Tindak lanjut terkait tetap ada tanpa tautan notulensi.","Ya, Hapus","runPendingDelete")}
 function delAction(id){if(!requireAdmin("menghapus tindak lanjut"))return;pendingDelete=function(){if(!requireAdmin("menghapus tindak lanjut"))return;var x=state.actions.find(function(y){return y.id===id});state.actions=state.actions.filter(function(y){return y.id!==id});catatTombstone("actions",id,x?x.title:"");save();hapusFotoAction(id);addLog("Data","Tindak lanjut dihapus","Tindak lanjut \""+(x?x.title:id)+"\" dihapus.");closeModal();render();toast("Tindak lanjut dihapus.")};confirmBox("Hapus Tindak Lanjut?","Item tindak lanjut ini akan dihapus dari perangkat.","Ya, Hapus","runPendingDelete")}
 function runPendingDelete(){if(pendingDelete)pendingDelete();pendingDelete=null}
-function confirmReset(){if(!requireAdmin("mereset data"))return;confirmBox("Reset Kosongkan Semua?","Semua dokumen, notulensi, tindak lanjut, surat kerja, dan checklist di perangkat ini akan dihapus menjadi kosong. Pengaturan surat dan penghitung nomor bersama dipertahankan agar nomor tidak dobel. Akun login dan log aktivitas tetap ada. Unduh backup dulu bila masih diperlukan.","Ya, Reset Kosong","doReset")}
-function doReset(){if(!requireAdmin("mereset data"))return;state.docs.forEach(function(d){if(d.fileUrl)try{URL.revokeObjectURL(d.fileUrl)}catch(e){}});state.actions.forEach(function(a){if(a.photoUrl)try{URL.revokeObjectURL(a.photoUrl)}catch(e){}});var _pengaturanSurat=state.letterSettings,_penghitungSurat=state.letterCounters;state=emptyState();state.letterSettings=_pengaturanSurat;state.letterCounters=_penghitungSurat;sinkronNomorSurat();save();hapusSemuaBerkas();addLog("Sistem","Reset data","Semua dokumen, notulensi, tindak lanjut, surat kerja, dan checklist dikosongkan. Pengaturan surat, penghitung nomor bersama, akun login, dan log tetap ada.");closeModal();view="dashboard";render();toast("Data dikosongkan. Mulai dari nol.")}
+function confirmReset(){if(!requireAdmin("mereset data"))return;confirmBox("Reset Kosongkan Semua?","Semua dokumen, notulensi, tindak lanjut, surat kerja, pengajuan biaya, dan checklist di perangkat ini akan dihapus menjadi kosong. Pengaturan surat dan penghitung nomor bersama dipertahankan agar nomor tidak dobel. Akun login dan log aktivitas tetap ada. Unduh backup dulu bila masih diperlukan.","Ya, Reset Kosong","doReset")}
+function doReset(){if(!requireAdmin("mereset data"))return;state.docs.forEach(function(d){if(d.fileUrl)try{URL.revokeObjectURL(d.fileUrl)}catch(e){}});state.actions.forEach(function(a){if(a.photoUrl)try{URL.revokeObjectURL(a.photoUrl)}catch(e){}});var _pengaturanSurat=state.letterSettings,_penghitungSurat=state.letterCounters;state=emptyState();state.letterSettings=_pengaturanSurat;state.letterCounters=_penghitungSurat;sinkronNomorSurat();save();hapusSemuaBerkas();addLog("Sistem","Reset data","Semua dokumen, notulensi, tindak lanjut, surat kerja, pengajuan biaya, dan checklist dikosongkan. Pengaturan surat, penghitung nomor bersama, akun login, dan log tetap ada.");closeModal();view="dashboard";render();toast("Data dikosongkan. Mulai dari nol.")}
 function setCheck(k,s){if(!requireEdit("mengubah checklist uji"))return;state.checklist[k]=s;save();addLog("Sistem","Checklist uji diperbarui","Item checklist \""+k+"\" ditandai "+s+".");render()}
 function checkUpdate(){
  state.meta.lastCheck=new Date().toLocaleString("id-ID");if(canEdit())save();
@@ -3085,16 +3708,17 @@ async function backupPayload(){
  var minutes=state.minutes.map(function(m){return{id:m.id,title:m.title,date:m.date,place:m.place,participants:m.participants,agenda:m.agenda,archived:!!m.archived,topics:(Array.isArray(m.topics)?m.topics:[]).map(function(t){return{title:t.title||"",discuss:t.discuss||"",decision:t.decision||""}}),updatedAt:waktuEntitas(m)}});
  var actions=state.actions.map(function(a){return{id:a.id,title:a.title,minuteId:a.minuteId,pic:a.pic,target:a.target,status:a.status,priority:a.priority,note:a.note,photo:safeImg(a.photo),photoName:a.photoName||"",photoTipe:a.photoTipe||"",photoUkuran:a.photoUkuran||0,updatedAt:waktuEntitas(a)}});
  var letters=(state.letters||[]).map(function(l){return{id:l.id,jenis:l.jenis,tanggal:l.tanggal,kota:l.kota,tujuan:l.tujuan,alamatTujuan:l.alamatTujuan||"",hal:l.hal,lampiran:l.lampiran||"-",pembuka:l.pembuka||"",isi:l.isi||"",penutup:l.penutup||"",tembusan:l.tembusan||"",pengirim:l.pengirim||"",jabatanPengirim:l.jabatanPengirim||"",status:l.status,nomor:l.nomor||"",nomorUrut:+l.nomorUrut||0,terbitPada:l.terbitPada||"",batalPada:l.batalPada||"",dibuatOleh:l.dibuatOleh||"",updatedAt:waktuEntitas(l)}});
+ var expenses=(state.expenses||[]).map(function(e){var x=normalisasiPengajuan(e);x.updatedAt=waktuEntitas(e);return x});
  sinkronNomorSurat();
  var letterSettings=Object.assign({},state.letterSettings);
  var letterCounters=Object.assign({},state.letterCounters);
  var tombstones=(Array.isArray(state.tombstones)?state.tombstones:[]).map(function(t){return{kind:t.kind,id:t.id,deletedAt:t.deletedAt,title:t.title||""}});
- var core=JSON.stringify({docs:docs,minutes:minutes,actions:actions,letters:letters,letterSettings:letterSettings,letterCounters:letterCounters,checklist:state.checklist,tombstones:tombstones});
+ var core=JSON.stringify({docs:docs,minutes:minutes,actions:actions,letters:letters,expenses:expenses,letterSettings:letterSettings,letterCounters:letterCounters,checklist:state.checklist,tombstones:tombstones});
  return {app:"dokumen-dan-notulensi",version:VERSION,exportedAt:new Date().toISOString(),checksum:checksum(core),data:JSON.parse(core)};
 }
 async function exportBackup(){
  download("backup-dokumen-notulensi-"+today()+".json",new Blob([JSON.stringify(await backupPayload(),null,2)],{type:"application/json"}));
- state.meta.lastBackup=new Date().toLocaleString("id-ID");if(canEdit())save();addLog("Backup","Backup diunduh","Backup terpadu JSON ("+state.docs.length+" dokumen, "+state.minutes.length+" notulensi, "+state.actions.length+" tindak lanjut, "+(state.letters||[]).length+" surat kerja) diunduh.");render();toast("Backup terpadu diunduh.");
+ state.meta.lastBackup=new Date().toLocaleString("id-ID");if(canEdit())save();addLog("Backup","Backup diunduh","Backup terpadu JSON ("+state.docs.length+" dokumen, "+state.minutes.length+" notulensi, "+state.actions.length+" tindak lanjut, "+(state.letters||[]).length+" surat kerja, "+(state.expenses||[]).length+" pengajuan biaya) diunduh.");render();toast("Backup terpadu diunduh.");
 }
 async function buildZipFiles(){
  await siapkanDataUrlBerkas();
@@ -3171,6 +3795,9 @@ function sanitizeImport(data){
   nomor:str(l.nomor),nomorUrut:parseInt(l.nomorUrut,10)>0?parseInt(l.nomorUrut,10):0,
   terbitPada:waktu(l.terbitPada),batalPada:waktu(l.batalPada),dibuatOleh:str(l.dibuatOleh),
   updatedAt:waktu(l.updatedAt)}}));
+ var expenses=dedupe((Array.isArray(data.expenses)?data.expenses:[]).map(function(e){
+  var x=normalisasiPengajuan(e);x.id=cleanId(e.id,"EXP");x.updatedAt=waktu(e.updatedAt);return x;
+ }));
  var letterSettings=null;
  if(data.letterSettings&&typeof data.letterSettings==="object"){
   letterSettings={kotaSurat:str(data.letterSettings.kotaSurat)||"Padang",
@@ -3190,11 +3817,11 @@ function sanitizeImport(data){
  /* Tombstone dari file; entitas yang masih ada di file yang sama
     mengalahkan tombstone-nya sendiri. Duplikat: ambil deletedAt
     paling akhir. Backup lama tanpa tombstone = daftar kosong. */
- var ada={docs:{},minutes:{},actions:{},letters:{}};
- docs.forEach(function(d){ada.docs[d.id]=1});minutes.forEach(function(m){ada.minutes[m.id]=1});actions.forEach(function(a){ada.actions[a.id]=1});letters.forEach(function(l){ada.letters[l.id]=1});
+ var ada={docs:{},minutes:{},actions:{},letters:{},expenses:{}};
+ docs.forEach(function(d){ada.docs[d.id]=1});minutes.forEach(function(m){ada.minutes[m.id]=1});actions.forEach(function(a){ada.actions[a.id]=1});letters.forEach(function(l){ada.letters[l.id]=1});expenses.forEach(function(e){ada.expenses[e.id]=1});
  var tombMap={};
  (Array.isArray(data.tombstones)?data.tombstones:[]).forEach(function(t){
-  if(!t||["docs","minutes","actions","letters"].indexOf(t.kind)<0)return;
+  if(!t||["docs","minutes","actions","letters","expenses"].indexOf(t.kind)<0)return;
   if(typeof t.id!=="string"||!/^[A-Za-z0-9-]{1,60}$/.test(t.id))return;
   if(ada[t.kind][t.id])return;
   var del=waktu(t.deletedAt);if(!del)return;
@@ -3202,15 +3829,17 @@ function sanitizeImport(data){
   if(!tombMap[k]||del>tombMap[k].deletedAt)tombMap[k]={kind:t.kind,id:t.id,deletedAt:del,title:str(t.title)};
  });
  var tombstones=Object.keys(tombMap).map(function(k){return tombMap[k]});
- return {docs:docs,minutes:minutes,actions:actions,letters:letters,letterSettings:letterSettings,letterCounters:letterCounters,checklist:checklist,tombstones:tombstones};
+ return {docs:docs,minutes:minutes,actions:actions,letters:letters,expenses:expenses,letterSettings:letterSettings,letterCounters:letterCounters,checklist:checklist,tombstones:tombstones};
 }
 
-var LABEL_KIND={docs:"Dokumen",minutes:"Notulensi",actions:"Tindak lanjut",letters:"Surat Kerja"};
-function judulEntitas(kind,x){if(kind==="letters")return judulSurat(x);return x.title||x.id}
+var LABEL_KIND={docs:"Dokumen",minutes:"Notulensi",actions:"Tindak lanjut",letters:"Surat Kerja",expenses:"Pengajuan Biaya"};
+function judulEntitas(kind,x){if(kind==="letters")return judulSurat(x);if(kind==="expenses")return x.hal||x.id;return x.title||x.id}
 function sidikEntitas(kind,x){
  if(kind==="docs")return JSON.stringify([x.title,x.cat,x.date,x.desc,x.fileName||"",x.fileTipe||"",+x.fileUkuran||0,!!x.archived]);
  if(kind==="minutes")return JSON.stringify([x.title,x.date,x.place,x.participants,x.agenda,!!x.archived,(x.topics||[]).map(function(t){return[t.title||"",t.discuss||"",t.decision||""]})]);
  if(kind==="letters")return JSON.stringify([x.jenis,x.tanggal,x.kota,x.tujuan,x.alamatTujuan||"",x.hal,x.lampiran||"",x.pembuka||"",x.isi||"",x.penutup||"",x.tembusan||"",x.pengirim||"",x.jabatanPengirim||"",x.status,x.nomor||"",+x.nomorUrut||0,x.terbitPada||"",x.batalPada||""]);
+ if(kind==="expenses")return JSON.stringify([x.kepada,x.dari,x.hal,x.tanggal,x.kegiatan,x.isi,x.status,x.dibuatOleh||"",
+  (x.items||[]).map(function(r){r=normalisasiBarisBiaya(r);return[r.item,r.harga,r.jumlah,r.satuan,r.keterangan,r.total]})]);
  return JSON.stringify([x.title,x.minuteId||"",x.pic,x.target,x.status,x.priority,x.note,x.photoName||"",x.photoTipe||"",+x.photoUkuran||0]);
 }
 /* Rencana gabung murni dari state sekarang vs isi file.
@@ -3221,7 +3850,7 @@ function hitungGabung(imp){
  var tombGabung={};
  (Array.isArray(state.tombstones)?state.tombstones:[]).forEach(function(t){tombGabung[t.kind+"|"+t.id]=t});
  (imp.tombstones||[]).forEach(function(t){var k=t.kind+"|"+t.id;if(!tombGabung[k]||t.deletedAt>tombGabung[k].deletedAt)tombGabung[k]=t});
- ["docs","minutes","actions","letters"].forEach(function(kind){
+ ["docs","minutes","actions","letters","expenses"].forEach(function(kind){
   var lokal={},file={},tombFile={},tombLokal={};
   state[kind].forEach(function(x){lokal[x.id]=x});
   imp[kind].forEach(function(x){file[x.id]=x});
@@ -3284,13 +3913,13 @@ function daftarPratinjau(judul,daftar,simbol){
 function pratinjauImporHTML(){
  if(!pendingImport)return "";
  var r=hitungGabung(pendingImport);
- function perKind(daftar){return ["docs","minutes","actions","letters"].map(function(k){return daftar.filter(function(p){return p.kind===k}).length}).join("/")}
+ function perKind(daftar){return ["docs","minutes","actions","letters","expenses"].map(function(k){return daftar.filter(function(p){return p.kind===k}).length}).join("/")}
  var html='<div class="note" style="margin-top:12px"><b>Pratinjau Terima Update (gabung)</b><br>'
-  +"File berisi "+pendingImport.docs.length+" dokumen, "+pendingImport.minutes.length+" notulensi, "+pendingImport.actions.length+" tindak lanjut, "+(pendingImport.letters||[]).length+" surat kerja"
+  +"File berisi "+pendingImport.docs.length+" dokumen, "+pendingImport.minutes.length+" notulensi, "+pendingImport.actions.length+" tindak lanjut, "+(pendingImport.letters||[]).length+" surat kerja, "+(pendingImport.expenses||[]).length+" pengajuan biaya"
   +((pendingImport.tombstones||[]).length?", "+pendingImport.tombstones.length+" catatan hapus":"")+".<br>"
   +"Checksum: "+(pendingChecksumOk?"<b>valid ✓</b>":"<b>tidak cocok ⚠ — periksa file ini</b>")+"<br><br>"
   +"<b>+"+r.baru.length+" baru</b> ditambah · <b>"+r.perbarui.length+" diperbarui</b> menurut terakhir diubah · <b>"+(r.tetap.length+r.konflik.length)+" tetap</b> di perangkat ini · <b>"+r.hapus.length+" dihapus</b> mengikuti file.<br>"
-  +'<span class="meta">Rincian dokumen/notulensi/tindak lanjut/surat kerja — baru '+perKind(r.baru)+", diperbarui "+perKind(r.perbarui)+", tetap "+perKind(r.tetap.concat(r.konflik))+", dihapus "+perKind(r.hapus)+". Lampiran/foto bukti ikut versi pemenang; berkas yang terhapus dibersihkan dari gudang. Pengaturan surat diambil yang terakhir diubah; penghitung nomor bersama diambil yang tertinggi, tidak mundur.</span>"
+  +'<span class="meta">Rincian dokumen/notulensi/tindak lanjut/surat kerja/pengajuan biaya — baru '+perKind(r.baru)+", diperbarui "+perKind(r.perbarui)+", tetap "+perKind(r.tetap.concat(r.konflik))+", dihapus "+perKind(r.hapus)+". Lampiran/foto bukti ikut versi pemenang; berkas yang terhapus dibersihkan dari gudang. Pengaturan surat diambil yang terakhir diubah; penghitung nomor bersama diambil yang tertinggi, tidak mundur.</span>"
   +daftarPratinjau("Baru ditambah",r.baru,"+")
   +daftarPratinjau("Diperbarui dari file",r.perbarui,"↻")
   +daftarPratinjau("Dihapus mengikuti file",r.hapus,"−")
@@ -3308,7 +3937,7 @@ function batalImport(){pendingImport=null;pendingChecksumOk=null;render();toast(
 function confirmTimpaImport(){
  if(!requireAdmin("menimpa semua data dari backup"))return;
  if(!pendingImport)return;
- confirmBox("Timpa Semua Data?","Cara lama (khusus admin utama): seluruh dokumen, notulensi, tindak lanjut, surat kerja, dan checklist di perangkat ini <b>diganti persis isi file</b> ("+pendingImport.docs.length+" dokumen, "+pendingImport.minutes.length+" notulensi, "+pendingImport.actions.length+" tindak lanjut, "+(pendingImport.letters||[]).length+" surat kerja). Data yang cuma ada di perangkat ini ikut hilang. Penghitung nomor bersama tidak dimundurkan. Akun login dan log tidak berubah.","Ya, Timpa Semua","applyImport");
+ confirmBox("Timpa Semua Data?","Cara lama (khusus admin utama): seluruh dokumen, notulensi, tindak lanjut, surat kerja, pengajuan biaya, dan checklist di perangkat ini <b>diganti persis isi file</b> ("+pendingImport.docs.length+" dokumen, "+pendingImport.minutes.length+" notulensi, "+pendingImport.actions.length+" tindak lanjut, "+(pendingImport.letters||[]).length+" surat kerja, "+(pendingImport.expenses||[]).length+" pengajuan biaya). Data yang cuma ada di perangkat ini ikut hilang. Penghitung nomor bersama tidak dimundurkan. Akun login dan log tidak berubah.","Ya, Timpa Semua","applyImport");
 }
 /* Gabung pengaturan surat + penghitung dari file: pengaturan diambil
    yang terakhir diubah; penghitung per tahun diambil yang tertinggi
@@ -3371,6 +4000,8 @@ function gantiIsiEntitas(kind,l,x,tugas){
  else if(kind==="minutes"){l.title=x.title;l.date=x.date;l.place=x.place;l.participants=x.participants;l.agenda=x.agenda;l.archived=!!x.archived;
   l.topics=(x.topics||[]).map(function(t){return{title:t.title,discuss:t.discuss,decision:t.decision}});}
  else if(kind==="letters"){["jenis","tanggal","kota","tujuan","alamatTujuan","hal","lampiran","pembuka","isi","penutup","tembusan","pengirim","jabatanPengirim","status","nomor","nomorUrut","terbitPada","batalPada","dibuatOleh"].forEach(function(f){l[f]=x[f]})}
+ else if(kind==="expenses"){["kepada","dari","hal","tanggal","kegiatan","isi","status","dibuatOleh"].forEach(function(f){l[f]=x[f]});
+  l.items=(x.items||[]).map(normalisasiBarisBiaya);}
  else{l.title=x.title;l.minuteId=x.minuteId;l.pic=x.pic;l.target=x.target;l.status=x.status;l.priority=x.priority;l.note=x.note}
  /* Pilihan manual atas konflik tanpa waktu dicap sekarang supaya
     keputusan itu ikut menyebar ke perangkat lain. */
@@ -3393,7 +4024,7 @@ async function applyImportGabung(){
   if(p.kind==="docs"){if(p.entitas.fileUrl)try{URL.revokeObjectURL(p.entitas.fileUrl)}catch(e){}tugas.push(hapusBerkasDoc(p.id))}
   if(p.kind==="actions"){if(p.entitas.photoUrl)try{URL.revokeObjectURL(p.entitas.photoUrl)}catch(e){}tugas.push(hapusFotoAction(p.id))}
  });
- ["docs","minutes","actions","letters"].forEach(function(kind){
+ ["docs","minutes","actions","letters","expenses"].forEach(function(kind){
   state[kind]=state[kind].filter(function(l){return !hapusSet[kind+"|"+l.id]})
    .map(function(l){var x=ganti[kind+"|"+l.id];return x?gantiIsiEntitas(kind,l,x,tugas):l});
   var baru=r.baru.filter(function(p){return p.kind===kind}).map(function(p){
@@ -3421,12 +4052,12 @@ async function applyImport(){
  if(!pendingImport)return;
  state.docs.forEach(function(d){if(d.fileUrl)try{URL.revokeObjectURL(d.fileUrl)}catch(e){}});
  state.actions.forEach(function(a){if(a.photoUrl)try{URL.revokeObjectURL(a.photoUrl)}catch(e){}});
- state.docs=pendingImport.docs||[];state.minutes=pendingImport.minutes||[];state.actions=pendingImport.actions||[];state.letters=pendingImport.letters||[];state.checklist=pendingImport.checklist||{};
+ state.docs=pendingImport.docs||[];state.minutes=pendingImport.minutes||[];state.actions=pendingImport.actions||[];state.letters=pendingImport.letters||[];state.expenses=pendingImport.expenses||[];state.checklist=pendingImport.checklist||{};
  state.tombstones=pendingImport.tombstones||[];
  gabungPengaturanSurat(pendingImport);
  var minuteIds={};state.minutes.forEach(function(m){minuteIds[m.id]=1});
  state.actions.forEach(function(a){if(a.minuteId&&!minuteIds[a.minuteId])a.minuteId=""});
- var jml=state.docs.length+" dokumen, "+state.minutes.length+" notulensi, "+state.actions.length+" tindak lanjut, "+state.letters.length+" surat kerja";pendingImport=null;pendingChecksumOk=null;
+ var jml=state.docs.length+" dokumen, "+state.minutes.length+" notulensi, "+state.actions.length+" tindak lanjut, "+state.letters.length+" surat kerja, "+state.expenses.length+" pengajuan biaya";pendingImport=null;pendingChecksumOk=null;
  /* Berkas dari backup masuk kembali ke gudang; gudang lama dibersihkan
     dulu supaya berkas data sebelumnya tidak tertinggal. Bila gudang
     gagal, dataURL tetap di localStorage (tidak di-strip). */
