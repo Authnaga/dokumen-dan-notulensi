@@ -429,7 +429,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#14532d" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg></div>
  <div><h1>Dokumen &amp; Notulensi</h1><p>Keputusan rapat tercatat, tindak lanjut terpantau</p></div></div>
  <div class="gsearch"><span>⌕</span><input id="gsearch" type="search" placeholder="Cari judul, peserta, PIC, nomor surat…" aria-label="Pencarian global"></div>
- <div class="ver"><span class="badge">v1.3.4</span><button class="topbtn" id="btnAmbilUpdate" onclick="ambilUpdateSistem()" hidden>Ambil Update</button><button class="topbtn" id="btnUpdateSistem" onclick="pilihUpdateSistem()" hidden>Update Sistem</button><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
+ <div class="ver"><span class="badge">v1.3.5</span><button class="topbtn" id="btnAmbilUpdate" onclick="ambilUpdateSistem()" hidden>Ambil Update</button><button class="topbtn" id="btnUpdateSistem" onclick="pilihUpdateSistem()" hidden>Update Sistem</button><button class="userchip" id="userChip" onclick="goView('infoLogin')" aria-label="Info login" hidden></button><span class="badge" id="netBadge">● Online</span></div>
 </div></header>
 
 <div class="layout">
@@ -444,7 +444,7 @@ body.logged-out .layout{grid-template-columns:1fr;max-width:560px}
 
 <script>
 "use strict";
-var VERSION="1.3.4", KEY="dokumen-notulensi-v1", NOMOR_BERSAMA_KEY="agronomis_nomor_surat_v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
+var VERSION="1.3.5", KEY="dokumen-notulensi-v1", NOMOR_BERSAMA_KEY="agronomis_nomor_surat_v1", WIPE_MARKER="dokumen-notulensi-kosong-v112";
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function safeImg(v){return (typeof v==="string"&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(v))?v:""}
@@ -4562,7 +4562,7 @@ async function applyImport(){
  view="dashboard";render();toast("Data ditimpa dari file."+(hasilAkunTimpa?" Login dengan akun dari file.":""));
 }
 
-/* ================== AMBIL UPDATE + UPDATE SISTEM (v1.3.4) ==================
+/* ================== AMBIL UPDATE + UPDATE SISTEM (v1.3.5) ==================
    Ambil Update (khusus admin utama, tombol atas): SATU file JSON
    jenis "update-akun-data" berisi SEMUA akun (ID, nama, jabatan,
    hak akses, status, warna, kunci login hash cara File Akun lama —
@@ -4788,5 +4788,29 @@ netStatus();render();muatBerkas();
 </script>
 <script>
 if('serviceWorker' in navigator){let refreshing=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!refreshing){refreshing=true;location.reload();}});window.addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register('sw.js');const check=()=>reg.update().catch(()=>{});check();setInterval(check,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'SKIP_WAITING'});});});}catch(e){}});}
-</script></body>
+</script>
+<style id="tema-menyeluruh-v2">
+/* Tema menyeluruh (1 Jan 2027): header, nav, logo, ikon ikut tema terpilih.
+   Khusus layar; kop laporan cetak tidak berubah. */
+@media screen{
+ header,.topbar,header.top,.appbar,.topbar-in,.hero,.loginhero,.pv-head,aside{
+  background:linear-gradient(135deg,var(--primary,var(--green,#14532d)),var(--primary-2,var(--green2,#1d6b45)))!important;
+  color:#fff!important}
+ header *, .topbar *, header.top *{border-color:rgba(255,255,255,.35)}
+ .sidebrand,.loginLogo,.logo{color:#fff!important}
+ .sidebrand span,.sidebrand small{color:rgba(255,255,255,.82)!important}
+ nav.bottom,.bottomnav{
+  background:linear-gradient(135deg,var(--primary,var(--green,#14532d)),var(--primary-2,var(--green2,#1d6b45)))!important}
+ nav.bottom button,.bottomnav button{color:rgba(255,255,255,.85)!important;background:transparent}
+ nav.bottom button.on,.bottomnav button.on,nav.bottom button.aktif,.bottomnav button.aktif{color:#fff!important}
+ nav.side button.on{background:var(--primary,var(--green,#14532d))!important;color:#fff!important}
+ .navGrup{color:var(--accent-text,var(--primary,#14532d))!important}
+ nav button.aktif{background:var(--primary,var(--green,#14532d))!important;color:#fff!important}
+ .icon,.ic,.ikon,[class*="icon-"],[class*="-icon"]{color:var(--primary,var(--green,#14532d))}
+ header svg,.topbar svg,nav.bottom svg,.bottomnav svg,nav.side svg{color:inherit}
+ button svg,a svg{color:inherit}
+ .logoutbtn{color:var(--primary,var(--green,#14532d))!important}
+}
+</style>
+</body>
 </html>
